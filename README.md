@@ -1,8 +1,10 @@
-# A5 OSK
+# A5 OSK · macOS 悬浮虚拟键盘
 
-**A floating on-screen keyboard for macOS 14 and later.** Click to type without leaving your current app. The keyboard can appear when you focus a text field without a physical keyboard connected. The interface is in Simplified Chinese.
+**OSK** 是 **On-Screen Keyboard**（屏幕键盘）的缩写。用 A5 OSK，只需鼠标就能在 Mac 上打字、按组合键和操作终端。支持 macOS 14 及以上版本。
 
-原生 macOS 悬浮键盘，用鼠标就能打字、组合快捷键、操作终端。可按实体键盘的连接状态自动弹出，支持记住位置、避开输入框和闲置淡化。
+没接实体键盘时，点一下输入框，键盘就能自动弹出。它还能记住上次的位置、避开输入框，并在闲置时变为半透明。
+
+**A5 OSK is a floating on-screen keyboard for macOS 14 and later.** Click to type without leaving your current app. The keyboard can appear when you focus a text field without a physical keyboard connected. The interface is in Simplified Chinese.
 
 ![A5 OSK with a named Ctrl+C shortcut](docs/images/keyboard.png)
 
