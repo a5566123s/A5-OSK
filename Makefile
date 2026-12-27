@@ -2,10 +2,11 @@ APP = A5 OSK.app
 BUILD = .build
 STAGE = $(BUILD)/stage/$(APP)
 PORTABLE = $(BUILD)/portable/$(APP)
+UNIVERSAL = $(BUILD)/universal/$(APP)
 SWIFTC = xcrun swiftc -module-cache-path $(BUILD)/modules -target $(shell uname -m)-apple-macos14.0
 CORE = $(filter-out Sources/main.swift,$(wildcard Sources/*.swift))
 
-.PHONY: all bundle portable-bundle portable setup-signing test-signing test
+.PHONY: all bundle portable-bundle portable universal dmg setup-signing test-signing test
 all: bundle
 	/bin/bash Tools/signing.sh sign "$(STAGE)"
 	ditto "$(STAGE)" "$(APP)"
@@ -23,6 +24,20 @@ portable-bundle: STAGE = $(PORTABLE)
 portable: portable-bundle
 	codesign --force --sign - --timestamp=none "$(PORTABLE)"
 	codesign --verify --strict "$(PORTABLE)"
+
+$(BUILD)/A5OSK-%: $(CORE) Sources/main.swift | $(BUILD)
+	xcrun swiftc -module-cache-path $(BUILD)/modules -target $*-apple-macos14.0 -O Sources/*.swift -o $@
+
+universal: $(BUILD)/A5OSK-arm64 $(BUILD)/A5OSK-x86_64 $(BUILD)/A5OSK.icns Info.plist LICENSE
+	mkdir -p "$(UNIVERSAL)/Contents/MacOS" "$(UNIVERSAL)/Contents/Resources"
+	cp Info.plist "$(UNIVERSAL)/Contents/"
+	cp $(BUILD)/A5OSK.icns LICENSE "$(UNIVERSAL)/Contents/Resources/"
+	xcrun lipo -create $(BUILD)/A5OSK-arm64 $(BUILD)/A5OSK-x86_64 -output "$(UNIVERSAL)/Contents/MacOS/A5 OSK"
+	codesign --force --sign - --timestamp=none "$(UNIVERSAL)"
+	codesign --verify --strict --all-architectures "$(UNIVERSAL)"
+
+dmg: universal
+	/bin/bash Tools/dmg.sh
 
 setup-signing:
 	/bin/bash Tools/signing.sh setup
