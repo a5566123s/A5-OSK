@@ -336,6 +336,9 @@ struct KeyboardTests {
         highlights.enabled = true
         print("PASS: physical key chords, release, secure input, independent mouse modifiers and disabled state")
         let library = ShortcutLibrary(defaults: defaults)
+        // The toggle relayout uses the actual display. Measure the collapsed
+        // panel there too, not on the 1440 x 900 fixture used for snapshots.
+        keyboard.layout(permission: true)
         let startHeight = panel.frame.height
         tap("快捷键")
         precondition(keyboard.shortcutsVisible && defaults.bool(forKey: "shortcutsVisible") && panel.frame.height > startHeight)
