@@ -30,7 +30,17 @@ final class Keyboard {
     private let defaults: UserDefaults
     var width: CGFloat {
         get { CGFloat(defaults.integer(forKey: "width")) }
-        set { defaults.set(Int(newValue), forKey: "width") }
+        set {
+            screenWidthPercent = 0
+            defaults.set(Int(newValue), forKey: "width")
+        }
+    }
+    var screenWidthPercent: Int {
+        get {
+            let percent = defaults.integer(forKey: "screenWidthPercent")
+            return [80, 100].contains(percent) ? percent : 0
+        }
+        set { defaults.set(newValue, forKey: "screenWidthPercent") }
     }
     var functions: Bool {
         get { defaults.bool(forKey: "functions") }
@@ -72,6 +82,7 @@ final class Keyboard {
     private func beginDrag() {
         onDragStart?()
         let start = frame.origin
+        let startAreaSize = panel.screen?.visibleFrame.size
         dragTimer?.invalidate()
         // AppKit may hand control back before the window server has finished the drag.
         dragTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] timer in
@@ -79,6 +90,9 @@ final class Keyboard {
             timer.invalidate()
             guard let self, self.panel.isVisible, self.frame.origin != start,
                   let screen = self.panel.screen else { return }
+            if self.screenWidthPercent != 0 && screen.visibleFrame.size != startAreaSize {
+                self.layout(permission: self.displayedPermission, screenFrame: screen.visibleFrame)
+            }
             let fit = Placement.clamped(self.frame, in: screen.visibleFrame)
             self.panel.setFrameOrigin(fit.origin)
             self.positions.remember(fit, on: screen)
@@ -185,16 +199,23 @@ final class Keyboard {
             ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         displayedPermission = permission ?? sender.permitted
         let banner: CGFloat = displayedPermission ? 0 : 42
-        let w = min(width, area.width - 16)
-        let scale = min(1.32, w / 920)
-        let gap = (6 * scale).rounded()
-        let pad = (12 * scale).rounded()
-        let top: CGFloat = 48
+        let percent = screenWidthPercent
+        let adaptive = percent != 0
+        let requested = adaptive ? max(640, (area.width * CGFloat(percent) / 100).rounded()) : width
+        let w = min(requested, area.width - 16)
+        // Limit height on ultrawide desktops without shrinking below the old XL preset.
+        let maxScale = adaptive ? max(1200 / 920.0, area.height / 640) : 1.32
+        let scale = min(w / 920, maxScale)
+        let toolScale = adaptive ? max(1, scale) : 1
+        let top = (48 * toolScale).rounded()
+        let gap = ((adaptive ? 4 : 6) * scale).rounded()
+        let pad = ((adaptive ? 8 : 12) * scale).rounded()
         let available = area.height - pad - top - banner - 16
         let showShortcuts = shortcutsVisible && vibeCapture == nil
         let functions = self.functions || vibeCapture != nil
-        let extra: CGFloat = showShortcuts ? min(max(52, (58 * scale).rounded()), floor(available / 6)) : 0
-        let rowHeight = min((58 * scale).rounded(), floor((available - extra) / (functions ? 5.76 : 5)))
+        let desiredRow = (58 * scale).rounded()
+        let extra: CGFloat = showShortcuts ? min(max(52, desiredRow), floor(available / 6)) : 0
+        let rowHeight = min(desiredRow, floor((available - extra) / (functions ? 5.76 : 5)))
         let fnHeight: CGFloat = functions ? (rowHeight * 0.76).rounded() : 0
         let h = top + banner + fnHeight + extra + rowHeight * 5 + pad - gap
         let x = (centered ? area.midX : frame.midX) - w / 2
@@ -204,7 +225,9 @@ final class Keyboard {
         panel.contentView?.subviews = []
         keys.removeAll()
         state.clear()
-        toolbar(width: w, pad: pad)
+        panel.surface.dragHeight = top
+        let toolbarWidth = toolScale > 1 ? max(920, w / toolScale) : w
+        toolbar(width: toolbarWidth, pad: pad / toolScale, scale: toolScale)
         if !displayedPermission {
             let message = w < 700 ? "需要辅助功能权限 · 点此授权" : "点此授权辅助功能    ·    已授权但仍显示此提示时，请退出并重新打开 A5 OSK ↗"
             tile(NSRect(x: pad, y: top, width: w - pad * 2, height: 34), message, .banner, 13,
@@ -217,7 +240,7 @@ final class Keyboard {
         for (index, row) in rows.enumerated() {
             let small = functions && index == 0
             if showShortcuts && index == (functions ? 1 : 0) {
-                shortcutRow(in: NSRect(x: pad, y: cursor, width: w - 2 * pad, height: extra - gap), gap: gap)
+                shortcutRow(in: NSRect(x: pad, y: cursor, width: w - 2 * pad, height: extra - gap), gap: gap, scale: toolScale)
                 cursor += extra
             }
             let step = small ? fnHeight : rowHeight
@@ -248,7 +271,13 @@ final class Keyboard {
         panel.contentView?.needsDisplay = true
     }
 
-    private func toolbar(width w: CGFloat, pad: CGFloat) {
+    private func toolbar(width w: CGFloat, pad: CGFloat, scale: CGFloat) {
+        let transform = CGAffineTransform(scaleX: scale, y: scale)
+        @discardableResult
+        func tile(_ rect: NSRect, _ title: String, _ style: Tile.Style, _ size: CGFloat,
+                  icon: String = "", help: String = "", action: @escaping (Tile) -> Void) -> Tile {
+            self.tile(rect.applying(transform), title, style, size * scale, icon: icon, help: help, action: action)
+        }
         let stride: CGFloat = w < 700 ? 37 : 43
         if recording {
             if vibeCapture != nil {
@@ -292,10 +321,10 @@ final class Keyboard {
             shortcutPage = 0
             layout(permission: displayedPermission)
         }.selected = shortcutsVisible
-        let grip = Handle(frame: NSRect(x: w / 2 - 29, y: 22, width: 58, height: 5))
+        let grip = Handle(frame: NSRect(x: w / 2 - 29, y: 22, width: 58, height: 5).applying(transform))
         grip.wantsLayer = true
         grip.layer?.backgroundColor = NSColor.systemGray.withAlphaComponent(0.55).cgColor
-        grip.layer?.cornerRadius = 2.5
+        grip.layer?.cornerRadius = 2.5 * scale
         grip.toolTip = "拖动键盘"
         panel.contentView?.addSubview(grip)
         func control(_ index: Int, _ name: String, _ icon: String, _ tip: String, action: @escaping (Tile) -> Void) -> Tile {
@@ -343,14 +372,14 @@ final class Keyboard {
         layout(permission: displayedPermission)
     }
 
-    private func shortcutRow(in rect: NSRect, gap: CGFloat) {
+    private func shortcutRow(in rect: NSRect, gap: CGFloat, scale: CGFloat) {
         if recording {
-            recordHint = tile(rect, "请选择 ⌘、⌥、⌃ 或 ⇧，再点主键", .banner, 16) { _ in }
+            recordHint = tile(rect, "请选择 ⌘、⌥、⌃ 或 ⇧，再点主键", .banner, 16 * scale) { _ in }
             return
         }
 
         let items = shortcuts.buttons
-        let controlWidth = min(60, max(44, rect.height))
+        let controlWidth = min(60 * scale, max(44, rect.height))
         let space = rect.width - controlWidth - gap
         let paging = space + gap < CGFloat(items.count) * (70 + gap)
         let available = paging ? space - 2 * (controlWidth + gap) : space
@@ -359,7 +388,7 @@ final class Keyboard {
         shortcutPage = min(shortcutPage, pages - 1)
         let slice = items.dropFirst(shortcutPage * capacity).prefix(capacity)
         let unit = (available + gap) / CGFloat(paging ? capacity : max(1, slice.count))
-        let font = min(18, max(14, (rect.height * 0.30).rounded()))
+        let font = min(18 * scale, max(14, (rect.height * 0.30).rounded()))
         for (index, item) in slice.enumerated() {
             let start = (CGFloat(index) * unit).rounded()
             let end = (CGFloat(index + 1) * unit).rounded()
@@ -442,7 +471,7 @@ final class Keyboard {
         func control(_ index: Int, _ icon: String, _ help: String, action: @escaping () -> Void) {
             let x = rect.maxX - controlWidth - CGFloat(index) * (controlWidth + gap)
             let button = tile(NSRect(x: x, y: rect.minY, width: controlWidth, height: rect.height),
-                 "", .special, 17, icon: icon, help: help) { _ in action() }
+                 "", .special, 17 * scale, icon: icon, help: help) { _ in action() }
             if icon == "plus", let restore = restoreMenu() {
                 button.menu = restore
                 button.toolTip = "添加快捷键 · 右键恢复已删预设"

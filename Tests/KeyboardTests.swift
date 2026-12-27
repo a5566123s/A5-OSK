@@ -1,5 +1,14 @@
 import AppKit
 
+private func clickLauncher(_ tile: Tile, in panel: LauncherPanel) {
+    let point = tile.convert(NSPoint(x: tile.bounds.midX, y: tile.bounds.midY), to: nil)
+    precondition(panel.pill.hitTest(point) === tile)
+    for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        panel.sendEvent(NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [], timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+    }
+}
+
 private func command(_ button: Tile, _ title: String) {
     let menu = button.menu!
     let index = menu.items.firstIndex { $0.title.hasPrefix(title) }!
@@ -76,18 +85,11 @@ struct KeyboardTests {
             calls += 1
         }
         precondition(launcher.voiceEnabled && mic.frame.maxX == launcher.pill.bounds.maxX - 2)
-        let micPoint = CGPoint(x: mic.frame.midX, y: mic.frame.midY)
-        precondition(launcher.pill.hitTest(micPoint) === mic)
         let hoverArea = launcher.pill.trackingAreas.first { $0.owner === launcher.pill }!
         precondition(hoverArea.options.contains(.inVisibleRect))
         launcher.pill.updateTrackingAreas()
         precondition(launcher.pill.trackingAreas.contains { $0 === hoverArea })
-        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            let event = NSEvent.mouseEvent(with: kind, location: micPoint, modifierFlags: [], timestamp: 0,
-                                          windowNumber: launcher.windowNumber, context: nil, eventNumber: 1,
-                                          clickCount: 1, pressure: 1)!
-            launcher.sendEvent(event)
-        }
+        clickLauncher(mic, in: launcher)
         precondition(calls == 1 && toggled && !keyboard.panel.isVisible,
                      "Mic actions \(calls), keyboard toggle \(toggled), panel \(keyboard.panel.isVisible)")
         let pill = launcher.pill
@@ -96,14 +98,6 @@ struct KeyboardTests {
         precondition(NSImage(systemSymbolName: pill.coding.icon, accessibilityDescription: nil) != nil)
         var strokes = [Stroke]()
         bar.send = { strokes.append($0) }
-        func clickLauncher(_ tile: Tile) {
-            let p = tile.convert(NSPoint(x: tile.bounds.midX, y: tile.bounds.midY), to: nil)
-            precondition(pill.hitTest(p) === tile)
-            for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                launcher.sendEvent(NSEvent.mouseEvent(with: kind, location: p, modifierFlags: [], timestamp: 0,
-                    windowNumber: launcher.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
-            }
-        }
         let initial = launcher.frame
         let vibeExpected = [Stroke(code: 53), Stroke(code: 48),
                         Stroke(code: 126, flags: [.maskNumericPad, .maskSecondaryFn]),
@@ -119,14 +113,14 @@ struct KeyboardTests {
                                                  width: initial.width + 40, height: initial.height), display: true)
         }
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.04))
-        clickLauncher(pill.coding)
+        clickLauncher(pill.coding, in: launcher)
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.22))
         precondition(launcher.frame.width == initial.width + bar.bounds.width)
         precondition(pill.barVisible && pill.barOnLeft && originalX == codingPoint())
         precondition(bar.buttons.count == vibeExpected.count && !bar.frame.intersects(mic.frame))
         for button in bar.buttons {
             precondition(button.repeatAction == nil)
-            clickLauncher(button)
+            clickLauncher(button, in: launcher)
             precondition(pill.barVisible && !keyboard.panel.isVisible && calls == 1 && toggled)
         }
         precondition(strokes == vibeExpected)
@@ -134,7 +128,7 @@ struct KeyboardTests {
             pill.cacheDisplay(in: pill.bounds, to: bitmap)
             try! bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/vibe.png"))
         }
-        clickLauncher(pill.coding)
+        clickLauncher(pill.coding, in: launcher)
         precondition(!pill.barVisible && launcher.frame == initial)
         _ = bar.buttons.last?.accessibilityPerformPress()
         precondition(strokes == vibeExpected)
@@ -142,12 +136,12 @@ struct KeyboardTests {
         defaults.set([0.0, 0.5], forKey: "launcherAnchor")
         launcher.showAtSavedPosition()
         let edgeX = codingPoint()
-        clickLauncher(pill.coding)
+        clickLauncher(pill.coding, in: launcher)
         precondition(!pill.barOnLeft && pill.barVisible && edgeX == codingPoint())
         precondition(launcher.screen!.visibleFrame.contains(launcher.frame) && !bar.frame.intersects(mic.frame))
         launcher.voiceEnabled = false
         precondition(pill.barVisible && mic.isHidden && !bar.frame.intersects(pill.coding.frame))
-        clickLauncher(bar.buttons[1])
+        clickLauncher(bar.buttons[1], in: launcher)
         precondition(strokes == vibeExpected + [Stroke(code: 48)])
         testVibeEditing(launcher, defaults: defaults)
         precondition(strokes == vibeExpected + [Stroke(code: 48)] && calls == 1 && toggled)
@@ -169,6 +163,8 @@ struct KeyboardTests {
             launcher.pill.cacheDisplay(in: launcher.pill.bounds, to: bitmap)
             try! bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/pill.png"))
         }
+        testLauncherScale()
+        testScreenWidthPercent()
         let panel = keyboard.panel
         let view = panel.contentView!
         precondition(!panel.canBecomeKey && !panel.canBecomeMain && panel.styleMask.contains(.nonactivatingPanel))
@@ -550,6 +546,142 @@ struct KeyboardTests {
         print("PASS: popup lifecycle, hardware gate, manual override, accessibility roles")
         print("PASS: 40 layouts, focus policy, clicks, modifiers, CGEvent pairs and permission gate")
     }
+}
+
+private func testLauncherScale() {
+    let suite = "local.a5osk.tests.launcher-scale." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let screen = NSScreen.main!
+    defaults.set(PanelPositions.identifier(screen), forKey: "launcherDisplay")
+    defaults.set([1.0, 1.0], forKey: "launcherAnchor")
+    let panel = LauncherPanel(defaults: defaults)
+    panel.alphaValue = 0
+    panel.ignoresMouseEvents = true
+    panel.showAtSavedPosition()
+    defer { panel.orderOut(nil) }
+    let pill = panel.pill
+    let mic = pill.microphone
+    var micCalls = 0
+    pill.onVoice = { button in
+        precondition(button === mic)
+        micCalls += 1
+    }
+    var strokes = [Stroke]()
+    pill.bar.send = { strokes.append($0) }
+    func checkGeometry(at percent: Int) {
+        let scale = CGFloat(percent) / 100
+        precondition(panel.frame.height == 36 * scale)
+        precondition(abs(mic.convert(mic.bounds, to: nil).height - 34 * scale) < 0.001)
+        precondition(screen.visibleFrame.contains(panel.frame))
+    }
+
+    precondition(panel.scalePercent == 100 && !pill.barVisible)
+    checkGeometry(at: 100)
+    // Simulate hover animation frames. Expanding the OSK label to the left must
+    // keep both accessory buttons and their hit targets fixed on the screen.
+    for percent in LauncherPanel.scaleOptions {
+        panel.scalePercent = percent
+        let compact = panel.frame
+        let scale = CGFloat(percent) / 100
+        let controls = [mic, pill.coding]
+        let initial = controls.map { panel.convertToScreen($0.convert($0.bounds, to: nil)) }
+        for step in [1, 2, 3, 4, 2, 0] {
+            let growth = (CGFloat(step) * 10 * scale).rounded()
+            panel.setFrame(NSRect(x: compact.minX - growth, y: compact.minY,
+                                  width: compact.width + growth, height: compact.height), display: true)
+            for (button, start) in zip(controls, initial) {
+                let current = panel.convertToScreen(button.convert(button.bounds, to: nil))
+                precondition(abs(current.midX - start.midX) < 0.01, "Hover drift at \(percent)%")
+                let point = panel.convertPoint(fromScreen: NSPoint(x: start.midX, y: start.midY))
+                precondition(pill.hitTest(point) === button)
+            }
+        }
+    }
+    for (index, percent) in [125, 150, 175, 200, 100].enumerated() {
+        panel.scalePercent = percent
+        precondition(panel.scalePercent == percent)
+        precondition(LauncherPanel(defaults: UserDefaults(suiteName: suite)!).scalePercent == percent)
+        if index == 0 { clickLauncher(pill.coding, in: panel) }
+        precondition(pill.barVisible)
+        checkGeometry(at: percent)
+        clickLauncher(mic, in: panel)
+        clickLauncher(pill.bar.buttons.first!, in: panel)
+        precondition(micCalls == index + 1 && strokes == Array(repeating: Stroke(code: 53), count: index + 1))
+        precondition(pill.barVisible)
+    }
+    clickLauncher(pill.coding, in: panel)
+    precondition(!pill.barVisible)
+    checkGeometry(at: 100)
+    let bar = pill.bar
+    bar.fit(maxWidth: VibeBar.minimumWidth)
+    precondition(bar.bounds.width <= VibeBar.minimumWidth && bar.buttons.count == 1)
+    let controls = bar.subviews.compactMap { $0 as? Tile }
+    precondition(controls.map(\.title) == ["Esc", "‹", "›", "＋"])
+    precondition(controls.allSatisfy { bar.bounds.contains($0.frame) })
+    print("PASS: Launcher scale defaults, persistence, geometry, callbacks and screen bounds")
+}
+
+private func testScreenWidthPercent() {
+    let suite = "local.a5osk.tests.screen-width." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(1200, forKey: "width")
+    let keyboard = Keyboard(defaults: defaults)
+    let panel = keyboard.panel
+    let view = panel.contentView!
+    let area = NSRect(x: 0, y: 0, width: 1920, height: 1080)
+
+    func layout(in screen: NSRect, width: CGFloat, permission: Bool = true) -> [Tile] {
+        keyboard.layout(centered: true, permission: permission, screenFrame: screen)
+        precondition(panel.frame.width == width, "Expected panel width \(width) on \(screen)")
+        precondition(screen.contains(panel.frame), "Panel exceeds \(screen)")
+        return view.subviews.compactMap { $0 as? Tile }
+    }
+
+    precondition(keyboard.screenWidthPercent == 0 && keyboard.width == 1200)
+    let fixedTiles = layout(in: area, width: 1200)
+    let fixedLetter = fixedTiles.first { $0.title == "a" }!
+    let fixedLetterSize = fixedLetter.frame.size
+    let fixedFontSize = fixedLetter.size
+    let fixedSettingsSize = fixedTiles.first { $0.icon == "gearshape" }!.frame.size
+
+    for (percent, width) in [(80, CGFloat(1536)), (100, CGFloat(1904))] {
+        keyboard.screenWidthPercent = percent
+        precondition(Keyboard(defaults: defaults).screenWidthPercent == percent)
+        let tiles = layout(in: area, width: width)
+        let letter = tiles.first { $0.title == "a" }!
+        let settings = tiles.first { $0.icon == "gearshape" }!
+        precondition(letter.frame.width > fixedLetterSize.width && letter.frame.height > fixedLetterSize.height)
+        precondition(letter.size > fixedFontSize)
+        precondition(settings.frame.width > fixedSettingsSize.width && settings.frame.height > fixedSettingsSize.height)
+    }
+
+    let small = NSRect(x: 0, y: 0, width: 1280, height: 720)
+    let smallLetter = layout(in: small, width: 1264).first { $0.title == "a" }!
+    precondition(smallLetter.frame.height >= fixedLetterSize.height && smallLetter.frame.width > fixedLetterSize.width)
+
+    keyboard.functions = true
+    keyboard.shortcutsVisible = true
+    for screen in [area, small, NSRect(x: 0, y: 0, width: 1024, height: 768),
+                   NSRect(x: 49, y: 0, width: 1871, height: 1055),
+                   NSRect(x: 0, y: 0, width: 3840, height: 2160),
+                   NSRect(x: -2560, y: 0, width: 2560, height: 1080)] {
+        let tiles = layout(in: screen, width: screen.width - 16, permission: false)
+        precondition(tiles.contains { $0.title == "F1" })
+        precondition(tiles.contains { $0.style == .shortcut })
+        precondition(tiles.contains { $0.icon == "lock.shield" })
+        let grip = view.subviews.first { $0 is Handle }!
+        for (index, tile) in tiles.enumerated() {
+            precondition(view.bounds.contains(tile.frame) && !tile.frame.intersects(grip.frame), tile.title)
+            precondition(!tiles.dropFirst(index + 1).contains { $0.frame.intersects(tile.frame) }, tile.title)
+        }
+    }
+
+    keyboard.width = 1200
+    precondition(keyboard.screenWidthPercent == 0 && Keyboard(defaults: defaults).screenWidthPercent == 0)
+    _ = layout(in: area, width: 1200)
+    print("PASS: fixed and percentage widths, scaling, persistence and display changes")
 }
 
 private func testVibeEditing(_ panel: LauncherPanel, defaults: UserDefaults) {

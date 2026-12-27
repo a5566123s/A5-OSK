@@ -3,6 +3,8 @@ import Carbon
 
 /// The command strip sends individual keystrokes, never clipboard text or macros.
 final class VibeBar: NSView {
+    // Outer insets, two page arrows, an add button and one compact key.
+    static let minimumWidth: CGFloat = 8 + 3 * (34 + 3) + 40 + 3
     struct Key {
         let label: String
         let help: String
@@ -122,7 +124,8 @@ final class VibeBar: NSView {
         let available = limit - 8 - (control + gap)
         let paging = keys.reduce(CGFloat(0)) { $0 + $1.width + gap } > available
         let widest = keys.map { $0.width }.max() ?? 40
-        let capacity = paging ? max(1, Int((available - 2 * (control + gap)) / (widest + gap))) : max(1, keys.count)
+        let keySpace = paging ? available - 2 * (control + gap) : available
+        let capacity = paging ? max(1, Int(keySpace / (widest + gap))) : max(1, keys.count)
         let pages = max(1, (keys.count + capacity - 1) / capacity)
         if let item, let index = keys.firstIndex(where: { $0.shortcut == item }) { page = index / capacity }
         page = min(page, pages - 1)
@@ -143,7 +146,9 @@ final class VibeBar: NSView {
         }
         for (slot, key) in keys.dropFirst(start).prefix(capacity).enumerated() {
             let font: CGFloat = ["↑", "↓", "←", "→", "⇧↩"].contains(key.label) ? 17 : 13
-            let button = tile(key.label, key.help + " · 拖动排序，右键重命名或删除", key.width, font)
+            // Leave both page arrows and the add button reachable at large zoom.
+            let width = min(key.width, keySpace - gap)
+            let button = tile(key.label, key.help + " · 拖动排序，右键重命名或删除", width, font)
             button.isReturnKey = key.shortcut == Shortcut(CGKeyCode(kVK_Return), [])
             button.action = { [weak self] in
                 guard let self, !isHidden, window?.isVisible == true else { return }

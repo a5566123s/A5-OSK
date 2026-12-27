@@ -188,6 +188,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.sectionHeader(title: "键盘入口"))
         entry(menu, "加宽菜单栏按钮", #selector(toggleWide), checked: wide)
         entry(menu, "显示悬浮球", #selector(toggleLauncher), checked: floating)
+        let sizes = NSMenu()
+        for percent in LauncherPanel.scaleOptions {
+            let label = percent == 100 ? "100%（标准）" : "\(percent)%"
+            entry(sizes, label, #selector(launcherSize), value: percent, checked: launcher.scalePercent == percent)
+        }
+        menu.addItem(withTitle: "悬浮球大小", action: nil, keyEquivalent: "").submenu = sizes
         entry(menu, "悬浮球显示豆包语音", #selector(toggleVoice), checked: launcher.voiceEnabled)
         entry(menu, "悬浮球显示 Vibe Coding", #selector(toggleCoding), checked: launcher.codingEnabled)
         entry(menu, "高亮实体按键", #selector(toggleHighlights), checked: keyboard.highlights.enabled)
@@ -196,8 +202,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(.sectionHeader(title: "键盘大小"))
+        let percent = keyboard.screenWidthPercent
         for (width, title) in [(640,"小号"), (780,"紧凑"), (920,"标准"), (1080,"大号"), (1200,"特大")] {
-            entry(menu, title, #selector(size), value: width, checked: Int(keyboard.width) == width)
+            entry(menu, title, #selector(size), value: width, checked: percent == 0 && Int(keyboard.width) == width)
+        }
+        for (value, title) in [(80, "屏宽 80%"), (100, "全宽（平板远程）")] {
+            entry(menu, title, #selector(relativeSize), value: value, checked: percent == value)
         }
         menu.addItem(.separator())
         menu.addItem(.sectionHeader(title: "不透明度"))
@@ -265,6 +275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc private func toggleWide() { wide.toggle() }
     @objc private func toggleLauncher() { floating.toggle() }
+    @objc private func launcherSize(_ item: NSMenuItem) { launcher.scalePercent = item.tag }
     @objc private func toggleVoice() { launcher.voiceEnabled.toggle() }
     @objc private func toggleCoding() { launcher.codingEnabled.toggle() }
     @objc private func toggleHighlights() { keyboard.highlights.enabled.toggle() }
@@ -275,7 +286,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         autoShow.avoidCurrentFocus()
     }
     @objc private func openAccess() { access() }
-    @objc private func size(_ item: NSMenuItem) { keyboard.width = CGFloat(item.tag); keyboard.show(); autoShow.avoidCurrentFocus() }
+    @objc private func size(_ item: NSMenuItem) {
+        keyboard.width = CGFloat(item.tag)
+        keyboard.show()
+        autoShow.avoidCurrentFocus()
+    }
+    @objc private func relativeSize(_ item: NSMenuItem) {
+        keyboard.screenWidthPercent = item.tag
+        keyboard.show()
+        autoShow.avoidCurrentFocus()
+    }
     @objc private func opacity(_ item: NSMenuItem) { keyboard.opacity = CGFloat(item.tag) / 100 }
     @objc private func resetPosition() { keyboard.show(centered: true) }
     @objc private func quit() { NSApp.terminate(nil) }

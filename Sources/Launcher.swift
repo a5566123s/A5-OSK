@@ -9,6 +9,19 @@ final class LauncherPanel: NSPanel {
     private var anchor: CGPoint = .zero
     private var dragOrigin: CGPoint?
     private var isExpanded = false
+    static let scaleOptions = [100, 125, 150, 175, 200]
+    var scalePercent: Int {
+        get {
+            let value = defaults.integer(forKey: "launcherScalePercent")
+            return Self.scaleOptions.contains(value) ? value : 100
+        }
+        set {
+            guard Self.scaleOptions.contains(newValue) else { return }
+            defaults.set(newValue, forKey: "launcherScalePercent")
+            resize(expanded: false, immediate: true)
+        }
+    }
+    private var preferredScale: CGFloat { CGFloat(scalePercent) / 100 }
     var voiceEnabled: Bool {
         get { !pill.microphone.isHidden }
         set {
@@ -26,7 +39,7 @@ final class LauncherPanel: NSPanel {
             resize(expanded: false, immediate: true)
         }
     }
-    private var compactWidth: CGFloat { 98 + pill.accessoryWidth }
+    private func compactWidth(at scale: CGFloat) -> CGFloat { ceil((98 + pill.accessoryWidth) * scale) }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -46,7 +59,7 @@ final class LauncherPanel: NSPanel {
         pill.microphone.isHidden = !defaults.bool(forKey: "launcherVoice")
         pill.coding.isHidden = !defaults.bool(forKey: "launcherCoding")
         contentView = pill
-        setContentSize(NSSize(width: compactWidth, height: 36))
+        setContentSize(NSSize(width: compactWidth(at: preferredScale), height: 36 * preferredScale))
         pill.bar.onLayoutChange = { [weak self] in
             self?.resize(expanded: false, immediate: true)
         }
@@ -67,7 +80,7 @@ final class LauncherPanel: NSPanel {
         let id = defaults.string(forKey: "launcherDisplay")
         guard let screen = NSScreen.screens.first(where: { PanelPositions.identifier($0) == id }) ?? NSScreen.main else { return }
         let area = screen.visibleFrame
-        anchor = CGPoint(x: area.midX, y: area.maxY - 30)
+        anchor = CGPoint(x: area.midX, y: area.maxY - 12 - 18 * preferredScale)
         if PanelPositions.identifier(screen) == id,
            let saved = defaults.array(forKey: "launcherAnchor") as? [Double], saved.count == 2 {
             anchor = CGPoint(x: area.minX + area.width * saved[0], y: area.minY + area.height * saved[1])
@@ -79,22 +92,27 @@ final class LauncherPanel: NSPanel {
     private func resize(expanded: Bool, screen current: NSScreen? = nil, immediate: Bool = false) {
         guard dragOrigin == nil, let area = (current ?? screen ?? NSScreen.main)?.visibleFrame else { return }
         isExpanded = expanded && !pill.barVisible
-        let compact = Placement.clamped(CGRect(x: anchor.x - compactWidth / 2, y: anchor.y - 18,
-                                               width: compactWidth, height: 36), in: area)
+        // On narrow remote desktops reserve enough room for a paged Vibe strip.
+        let minWidth = compactWidth(at: 1) + (pill.barVisible ? VibeBar.minimumWidth : 0)
+        let scale = min(preferredScale, floor(36 * (area.width - 2) / minWidth) / 36)
+        let compactWidth = compactWidth(at: scale)
+        let compact = Placement.clamped(CGRect(x: anchor.x - compactWidth / 2, y: anchor.y - 18 * scale,
+                                               width: compactWidth, height: 36 * scale), in: area)
         var target = compact
         let left = compact.minX - area.minX
         if pill.barVisible {
-            pill.bar.fit(maxWidth: area.width - compactWidth)
+            pill.bar.fit(maxWidth: floor((area.width - compactWidth) / scale))
+            let barWidth = ceil(pill.bar.bounds.width * scale)
             // Keep the toggle and microphone under the pointer, even near the left edge.
             let right = area.maxX - compact.maxX
-            if left < pill.bar.bounds.width || right < pill.bar.bounds.width {
+            if left < barWidth || right < barWidth {
                 pill.barOnLeft = left >= right
             }
-            if pill.barOnLeft { target.origin.x -= pill.bar.bounds.width }
-            target.size.width += pill.bar.bounds.width
+            if pill.barOnLeft { target.origin.x -= barWidth }
+            target.size.width += barWidth
         } else if isExpanded {
             let fixedRight = pill.accessoryWidth > 0
-            let growth: CGFloat = fixedRight ? min(40, left) : 40
+            let growth = fixedRight ? min(40 * scale, left) : 40 * scale
             target.origin.x -= fixedRight ? growth : growth / 2
             target.size.width += growth
         }
@@ -128,11 +146,12 @@ final class LauncherPanel: NSPanel {
         setFrameOrigin(fit.origin)
         guard finished else { return }
         dragOrigin = nil
-        let right = fit.maxX - (pill.barVisible && !pill.barOnLeft ? pill.bar.bounds.width : 0)
-        anchor = CGPoint(x: pill.accessoryWidth > 0 ? right - compactWidth / 2 : fit.midX, y: fit.midY)
+        let scale = fit.height / 36
+        let right = fit.maxX - (pill.barVisible && !pill.barOnLeft ? ceil(pill.bar.bounds.width * scale) : 0)
+        anchor = CGPoint(x: pill.accessoryWidth > 0 ? right - compactWidth(at: scale) / 2 : fit.midX, y: fit.midY)
         defaults.set(PanelPositions.identifier(screen), forKey: "launcherDisplay")
         defaults.set([(anchor.x - area.minX) / area.width, (anchor.y - area.minY) / area.height], forKey: "launcherAnchor")
-        resize(expanded: fit.contains(NSEvent.mouseLocation))
+        resize(expanded: fit.contains(NSEvent.mouseLocation), screen: screen)
     }
 }
 
@@ -196,11 +215,19 @@ final class LauncherPill: NSView {
         toolTip = "点按开合键盘 · 拖动调整位置 · 右键打开菜单"
     }
     required init?(coder: NSCoder) { fatalError() }
-    override func resizeSubviews(withOldSize oldSize: NSSize) {
+    // With scaled bounds AppKit can skip resizeSubviews during a window animation.
+    // Reposition after the new frame and its coordinate transform are in effect.
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
         positionControls()
     }
 
     func positionControls() {
+        // Lay out in the original 36-point coordinate space. AppKit scales drawing,
+        // tracking areas, hit testing and shortcut drag coordinates together.
+        guard frame.height > 0 else { return }
+        let logicalSize = NSSize(width: frame.width * 36 / frame.height, height: 36)
+        if bounds.size != logicalSize { setBoundsSize(logicalSize) }
         let right = bounds.width - (barVisible && !barOnLeft ? bar.bounds.width : 0)
         bar.setFrameOrigin(NSPoint(x: barOnLeft ? 0 : right, y: 0))
         microphone.setFrameOrigin(NSPoint(x: right - 36, y: 1))

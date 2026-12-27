@@ -39,6 +39,7 @@ final class KeyboardPanel: NSPanel {
 }
 
 final class Surface: NSView {
+    var dragHeight: CGFloat = 48
     var onDragStart: (() -> Void)?
     var onHover: ((Bool) -> Void)?
     private var hoverArea: NSTrackingArea?
@@ -54,7 +55,7 @@ final class Surface: NSView {
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
-        guard convert(event.locationInWindow, from: nil).y <= 52, let window else { return }
+        guard convert(event.locationInWindow, from: nil).y <= dragHeight, let window else { return }
         onDragStart?()
         window.performDrag(with: event)
     }
@@ -239,7 +240,7 @@ final class Tile: NSView {
         }
         var center = rect.midX
         if !icon.isEmpty, let symbol = NSImage(systemSymbolName: icon, accessibilityDescription: nil) {
-            let config = NSImage.SymbolConfiguration(pointSize: min(size + 1, 19), weight: .medium)
+            let config = NSImage.SymbolConfiguration(pointSize: min(size + 1, rect.height * 0.55), weight: .medium)
                 .applying(.init(paletteColors: [foreground]))
             let image = symbol.withSymbolConfiguration(config) ?? symbol
             let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .medium)]).width
