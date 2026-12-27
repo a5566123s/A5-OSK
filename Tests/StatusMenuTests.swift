@@ -17,6 +17,7 @@ struct StatusMenuTests {
     private static func checkMenu(visible: Bool, toggleTitle: String, otherToggleTitle: String) {
         let settings = NSMenu(title: "设置")
         var calls: [String] = []
+        settings.addItem(StatusMenu.lockScreenKeyboardSettings { calls.append("lockScreenKeyboardSettings") })
         let menu = StatusMenu.make(
             visible: visible,
             settings: settings,
@@ -40,5 +41,11 @@ struct StatusMenuTests {
             menu.performActionForItem(at: index)
             precondition(calls == [expectedCall], "Unexpected callbacks for \(title): \(calls)")
         }
+
+        let lockScreenIndex = settings.indexOfItem(withTitle: "锁屏键盘设置…")
+        precondition(lockScreenIndex >= 0, "Missing lock screen keyboard settings item")
+        calls.removeAll()
+        settings.performActionForItem(at: lockScreenIndex)
+        precondition(calls == ["lockScreenKeyboardSettings"], "Unexpected lock screen keyboard settings callbacks")
     }
 }

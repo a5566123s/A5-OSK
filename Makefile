@@ -6,7 +6,7 @@ UNIVERSAL = $(BUILD)/universal/$(APP)
 SWIFTC = xcrun swiftc -module-cache-path $(BUILD)/modules -target $(shell uname -m)-apple-macos14.0
 CORE = $(filter-out Sources/main.swift,$(wildcard Sources/*.swift))
 
-.PHONY: all bundle portable-bundle portable universal dmg setup-signing test-signing test
+.PHONY: all bundle portable-bundle portable universal release-app dmg setup-signing test-signing test
 all: bundle
 	/bin/bash Tools/signing.sh sign "$(STAGE)"
 	ditto "$(STAGE)" "$(APP)"
@@ -36,7 +36,10 @@ universal: $(BUILD)/A5OSK-arm64 $(BUILD)/A5OSK-x86_64 $(BUILD)/A5OSK.icns Info.p
 	codesign --force --sign - --timestamp=none "$(UNIVERSAL)"
 	codesign --verify --strict --all-architectures "$(UNIVERSAL)"
 
-dmg: universal
+release-app: universal
+	/bin/bash Tools/signing.sh --release sign "$(UNIVERSAL)"
+
+dmg: release-app
 	/bin/bash Tools/dmg.sh
 
 setup-signing:

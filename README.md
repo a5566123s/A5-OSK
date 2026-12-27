@@ -12,39 +12,36 @@
 
 ## Install / 安装
 
-**[Download the universal DMG](https://github.com/a5566123s/A5-OSK/releases/latest)** for macOS 14+ on Apple silicon and Intel. Drag A5 OSK to Applications. **The DMG is not notarized.** The app uses an ad hoc signature and macOS may block it. Prefer Homebrew if you want local signing.
+**[Download the universal DMG / 下载通用 DMG](https://github.com/a5566123s/A5-OSK/releases/latest)**
 
-**[下载通用 DMG](https://github.com/a5566123s/A5-OSK/releases/latest)**，双击后将 A5 OSK 拖到「应用程序」。支持 macOS 14 及以上的 Apple 芯片和 Intel Mac。**未通过 Apple 公证**，应用使用临时签名，首次打开可能被系统拦截，升级后也可能需要重新授权。需要固定签名时请选 Homebrew。请只运行一个副本。
+Drag A5 OSK to Applications. The app is self-signed and not notarized by Apple. 打开磁盘映像，将 A5 OSK 拖到「应用程序」。应用使用固定自签名，未经 Apple 公证。
 
 ### Homebrew
 
-Requires macOS 14+ and Apple Command Line Tools. The [Homebrew tap](https://github.com/a5566123s/homebrew-tap) builds from source. Run the second command to launch. To locate the app for Accessibility settings, use `a5-osk --path`.
+The [Homebrew tap](https://github.com/a5566123s/homebrew-tap) installs the prebuilt universal app for macOS 14+ on Apple silicon and Intel. No Swift compilation is needed. Run the second command to launch.
 
 ```sh
 brew install a5566123s/tap/a5-osk
 a5-osk
 ```
 
-首次编译需要 Apple 命令行工具，未安装时可运行 `xcode-select --install`。通过 Homebrew 安装后，用 `a5-osk` 启动，`a5-osk --path` 查看应用路径。退出应用后运行 `brew upgrade a5566123s/tap/a5-osk` 更新，或用 `brew uninstall a5-osk` 卸载。
+从 1.11.2 开始，Homebrew 直接安装预编译的通用应用，支持 macOS 14 及以上的 Apple 芯片和 Intel Mac。用 `a5-osk` 启动，`a5-osk --path` 查看应用路径。退出旧版后运行 `brew upgrade a5566123s/tap/a5-osk` 更新，或用 `brew uninstall a5-osk` 卸载。
 
-### Keep the same local signing identity / 更新后沿用辅助功能授权
+**Signing / 更新授权**
 
-After installing, quit A5 OSK and opt in once. Only enable this for a tap you trust. Each subsequent launch via `a5-osk` checks for a new build and signs it locally when needed.
+The DMG and default Homebrew install use the same fixed, self-signed release identity. **No Apple Developer ID or notarization.** Gatekeeper may block the app. Verify downloads against `SHA256SUMS` in the release. Grant Accessibility on first use or when switching identities. Keeping the same identity normally preserves permission across updates.
 
-安装或升级到 1.11.1 及以上版本后，退出 A5 OSK，按需执行一次以下命令。请只对信任的配方启用此功能，后续版本会在启动时自动使用同一个身份签名。
+DMG 与 Homebrew 默认使用同一份固定自签名应用，用户无需创建密钥。**未使用 Apple Developer ID，也未通过 Apple 公证，系统可能拦截启动。** 首次使用或从临时签名迁移时可能需要授权一次，后续更新通常能沿用。请只运行一个副本。
 
-```sh
-a5-osk --enable-signing
-a5-osk
-```
+If you already enabled local signing in 1.11.1, keep using `a5-osk` after upgrades. The launcher will reuse the original local key. To switch back to the release identity, quit the app and run `a5-osk --disable-signing`. A new grant may be required.
 
-This creates or reuses a non-exportable A5 OSK key in your login keychain. macOS may ask to allow codesign to use the key. Grant Accessibility to the app shown by `a5-osk --path` once. The same Mac normally keeps this grant across upgrades. No key is shared with the publisher. If the original identity is missing, the update stops.
+如果在 1.11.1 中启用了 `a5-osk --enable-signing`，升级后继续通过 `a5-osk` 启动即可复用原钥匙串身份。执行 `a5-osk --disable-signing` 可改用发布签名，可能需要重新授权。关闭或卸载后保留本机密钥和副本。退出应用后可将 `~/Library/Application Support/A5 OSK/Homebrew` 移到废纸篓，删除该副本。
 
-首次在本机登录钥匙串中创建或复用 A5 OSK 专用的不可导出私钥，系统可能会询问是否允许 codesign 使用。私钥不上传。使用 `a5-osk --path` 定位固定副本，在「系统设置 → 隐私与安全性 → 辅助功能」中为它授权一次。以后退出旧版，执行 `brew upgrade a5566123s/tap/a5-osk`，再运行 `a5-osk`，通常可保留权限。不要直接打开 Cellar 里的副本。身份丢失或变化时更新会停止。
+### Lock screen / 锁屏键盘
 
-Use `a5-osk --disable-signing` to return to the default ad hoc build. Disabling or uninstalling leaves the key, fingerprint and local copy in place. To remove the copy, quit the app and move only `~/Library/Application Support/A5 OSK/Homebrew` to Trash.
+Right-click the menu bar icon and choose 设置 → 锁屏键盘设置… to open Lock Screen settings. Under Accessibility Options, turn on Accessibility Keyboard for all users at the login window.
 
-运行 `a5-osk --disable-signing` 可恢复默认临时签名模式。关闭或卸载后保留钥匙串身份、指纹和本机副本。要删除此副本，退出应用后将 `~/Library/Application Support/A5 OSK/Homebrew` 移到废纸篓即可。
+右键点菜单栏图标，选「设置 → 锁屏键盘设置… → 打开系统设置」，在「锁定屏幕 → 辅助功能选项」中打开「辅助功能键盘」。登录窗口使用 macOS 自带键盘，适用于所有用户。A5 OSK 不接收锁屏密码。此设置不保证适用于 FileVault 开机解锁。
 
 ### Build from a checkout / 直接编译
 
@@ -53,9 +50,9 @@ make portable
 open ".build/portable/A5 OSK.app"
 ```
 
-Run `make dmg` to build an ad hoc universal app, disk image and SHA-256 checksum in `.build`. This does not notarize the image. For local signing from a checkout, see the instructions below.
+Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `make universal` builds both architectures. Only the maintainer with the pinned release key can run `make dmg` to build the signed DMG, Homebrew archive and SHA-256 checksums.
 
-直接运行 `make portable` 的版本使用临时签名。运行 `make dmg` 生成通用磁盘映像和校验文件。需要固定本机签名时可参考文末的说明。
+从源码编译需要 Apple 命令行工具。`make portable` 使用临时签名，`make universal` 构建双架构应用。`make dmg` 仅供持有固定发布密钥的维护者使用，生成已签名的磁盘映像、Homebrew 压缩包和校验文件。
 
 ## 第一次使用
 

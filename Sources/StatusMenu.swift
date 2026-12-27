@@ -49,6 +49,10 @@ enum StatusMenu {
         return menu
     }
 
+    static func lockScreenKeyboardSettings(run: @escaping () -> Void) -> NSMenuItem {
+        Command("锁屏键盘设置…", icon: "lock", run: run)
+    }
+
     final class Command: NSMenuItem {
         private let run: () -> Void
 

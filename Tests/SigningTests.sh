@@ -8,7 +8,7 @@ ditto "$app" "$next"
 plist="$next/Contents/Info.plist"
 build=$(plutil -extract CFBundleVersion raw "$plist")
 plutil -replace CFBundleVersion -string "$((build + 1))" "$plist"
-/bin/bash Tools/signing.sh sign "$next"
+/bin/bash Tools/signing.sh "${@:2}" sign "$next"
 hash() { codesign -dvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
 dr() { codesign -d -r- "$1" 2>&1 | sed -n 's/^designated => //p'; }
 before=$(hash "$app")

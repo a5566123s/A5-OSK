@@ -125,6 +125,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func showLockScreenKeyboardSettings() {
+        let instructions = "前往「系统设置」→「锁定屏幕」→「辅助功能选项」，勾选「辅助功能键盘」。"
+        let alert = NSAlert()
+        alert.messageText = "锁屏键盘设置"
+        alert.informativeText = instructions + "\n\n锁屏时使用 macOS 的辅助功能键盘。此设置适用于这台 Mac 上的所有用户。"
+        alert.addButton(withTitle: "打开系统设置")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension"),
+           NSWorkspace.shared.open(url) { return }
+
+        let fallback = NSAlert()
+        fallback.messageText = "无法打开锁定屏幕设置"
+        fallback.informativeText = "请手动" + instructions
+        fallback.addButton(withTitle: "好")
+        fallback.runModal()
+    }
+
     private func entry(_ menu: NSMenu, _ name: String, _ action: Selector, value: Int = 0, checked: Bool = false) {
         let row = menu.addItem(withTitle: name, action: action, keyEquivalent: "")
         row.target = self
@@ -179,6 +197,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         entry(menu, "鼠标离开后自动半透明", #selector(toggleFade), checked: keyboard.fade.enabled)
         entry(menu, "智能避让输入框", #selector(toggleAvoidance), checked: keyboard.smartAvoidance)
         entry(menu, "移到屏幕底部", #selector(resetPosition))
+        menu.addItem(StatusMenu.lockScreenKeyboardSettings { [weak self] in
+            self?.showLockScreenKeyboardSettings()
+        })
         if !keyboard.sender.permitted { entry(menu, "打开辅助功能设置…", #selector(openAccess)) }
         return menu
     }
