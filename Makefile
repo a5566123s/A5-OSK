@@ -67,6 +67,8 @@ test: | $(BUILD)
 	$(BUILD)/voice-test
 	$(SWIFTC) Sources/StatusMenu.swift Tests/StatusMenuTests.swift -o $(BUILD)/menu-test
 	$(BUILD)/menu-test
+	$(SWIFTC) Sources/LockKeyboard.swift Tests/LockKeyboardTests.swift -o $(BUILD)/lock-keyboard-test
+	$(BUILD)/lock-keyboard-test
 	$(SWIFTC) Sources/PopupPolicy.swift Tests/AutoShowTests.swift -o $(BUILD)/policy-test
 	$(BUILD)/policy-test
 	$(SWIFTC) Sources/KeyLayout.swift Tests/LayoutTests.swift -o $(BUILD)/layout-test

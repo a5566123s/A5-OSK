@@ -39,7 +39,11 @@ If you already enabled local signing in 1.11.1, keep using `a5-osk` after upgrad
 
 ### Lock screen / 锁屏键盘
 
-Right-click the menu bar icon and choose 设置 → 锁屏键盘设置… to open Lock Screen settings. Under Accessibility Options, turn on Accessibility Keyboard for all users at the login window.
+Right-click the menu bar icon and select 设置 → 锁屏键盘联动 to show the macOS Accessibility Keyboard when your session locks. A5 OSK only hides the keyboard on unlock if it opened it. Keep A5 OSK running with Accessibility access and the Input menu available. The menu can briefly appear during the switch. Test with a backup unlock method.
+
+**日常锁屏**　右键点菜单栏图标，勾选「设置 → 锁屏键盘联动」。锁屏时调用 macOS 输入法菜单的「显示虚拟键盘」，解锁时只收起 A5 OSK 打开的系统键盘。请保持 A5 OSK 运行、授予辅助功能权限，并保留系统输入法菜单。切换时菜单可能短暂展开。此功能默认关闭，依赖系统菜单名称与锁屏通知。首次测试请备好其他解锁方式。
+
+**登录窗口**　登录窗口有独立的系统设置。普通锁屏时仅开启这个选项可能不会显示键盘。
 
 右键点菜单栏图标，选「设置 → 锁屏键盘设置… → 打开系统设置」，在「锁定屏幕 → 辅助功能选项」中打开「辅助功能键盘」。登录窗口使用 macOS 自带键盘，适用于所有用户。A5 OSK 不接收锁屏密码。此设置不保证适用于 FileVault 开机解锁。
 
@@ -157,7 +161,7 @@ A5 OSK 会先切换到已启用的豆包输入法，之后保持该输入法。�
 
 ## Privacy / 隐私
 
-A5 OSK uses Accessibility to identify editable controls and post the keys you click. Optional physical-key highlighting checks the current state of displayed keys while the panel is visible. The app stores settings and shortcut names locally. It does not record typed text, read clipboard contents, or capture audio. Third-party input methods process input under their own policies.
+A5 OSK uses Accessibility to identify editable controls and post the keys you click. Optional lock screen integration checks the local session state and controls the macOS keyboard through the Input menu. It does not interact with the password field. Optional physical-key highlighting checks the current state of displayed keys while the panel is visible. The app stores settings and shortcut names locally. It does not record typed text, read clipboard contents, or capture audio. Third-party input methods process input under their own policies.
 
 ## License / 许可
 

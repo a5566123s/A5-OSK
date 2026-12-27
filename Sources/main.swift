@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let voice = VoiceShortcut()
     private lazy var autoShow = AutoShow(keyboard: keyboard)
     private let launcher = LauncherPanel()
+    private let lockKeyboard = LockKeyboardLink()
     private var wide: Bool {
         get { UserDefaults.standard.bool(forKey: "wideMenuItem") }
         set { UserDefaults.standard.set(newValue, forKey: "wideMenuItem"); StatusMenu.setWide(newValue, on: item) }
@@ -51,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keyboard.onOptions = { [weak self] in self?.settings($0) }
         keyboard.onInputMenu = { [weak self] in self?.inputs($0) }
         autoShow.configure()
+        lockKeyboard.refresh()
         awaitingAccess = !keyboard.sender.permitted
         if awaitingAccess || autoShow.mode == .off || CommandLine.arguments.contains(Relaunch.showFlag) {
             keyboard.show()
@@ -66,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             self.keyboard.refresh()
             self.autoShow.checkConnection()
+            self.lockKeyboard.refresh()
         }
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
@@ -125,11 +128,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func toggleLockKeyboard() {
+        if !lockKeyboard.enabled && !AXIsProcessTrusted() {
+            access()
+            return
+        }
+        lockKeyboard.enabled.toggle()
+    }
+
     private func showLockScreenKeyboardSettings() {
         let instructions = "前往「系统设置」→「锁定屏幕」→「辅助功能选项」，勾选「辅助功能键盘」。"
         let alert = NSAlert()
         alert.messageText = "锁屏键盘设置"
-        alert.informativeText = instructions + "\n\n锁屏时使用 macOS 的辅助功能键盘。此设置适用于这台 Mac 上的所有用户。"
+        alert.informativeText = "日常锁屏请在 A5 OSK 设置里勾选「锁屏键盘联动」，并保留菜单栏的输入法菜单。联动会调用系统的「显示虚拟键盘」和「隐藏虚拟键盘」，不会关闭你手动打开的键盘。\n\n若还要在所有用户的登录窗口使用系统键盘，" + instructions
         alert.addButton(withTitle: "打开系统设置")
         alert.addButton(withTitle: "取消")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -197,6 +208,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         entry(menu, "鼠标离开后自动半透明", #selector(toggleFade), checked: keyboard.fade.enabled)
         entry(menu, "智能避让输入框", #selector(toggleAvoidance), checked: keyboard.smartAvoidance)
         entry(menu, "移到屏幕底部", #selector(resetPosition))
+        menu.addItem(.separator())
+        entry(menu, "锁屏键盘联动", #selector(toggleLockKeyboard), checked: lockKeyboard.enabled)
+        menu.items.last?.toolTip = "锁屏时显示系统辅助功能键盘，解锁后只收起由 A5 OSK 打开的键盘"
+        if lockKeyboard.failed {
+            menu.addItem(.sectionHeader(title: "联动未完成，请检查输入法菜单与辅助功能权限"))
+        }
         menu.addItem(StatusMenu.lockScreenKeyboardSettings { [weak self] in
             self?.showLockScreenKeyboardSettings()
         })
