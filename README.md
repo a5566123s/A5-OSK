@@ -1,0 +1,146 @@
+# A5 OSK
+
+**A floating on-screen keyboard for macOS 14 and later.** Click to type without leaving your current app. The keyboard can appear when you focus a text field without a physical keyboard connected. The interface is in Simplified Chinese.
+
+原生 macOS 悬浮键盘，用鼠标就能打字、组合快捷键、操作终端。可按实体键盘的连接状态自动弹出，支持记住位置、避开输入框和闲置淡化。
+
+![A5 OSK with a named Ctrl+C shortcut](docs/images/keyboard.png)
+
+点悬浮球的 `</>` 展开 Vibe Coding 快捷栏。下图中的「中断」是用户给 Ctrl+C 起的名字。麦克风按钮可选，需要另行安装和配置豆包输入法。
+
+![Vibe Coding toolbar with custom shortcut labels](docs/images/vibe.png)
+
+## Install / 安装
+
+Requires macOS 14+ and Apple Command Line Tools. The [Homebrew tap](https://github.com/a5566123s/homebrew-tap) builds from source. Run the second command to launch. To locate the app for Accessibility settings, use `a5-osk --path`.
+
+```sh
+brew install a5566123s/tap/a5-osk
+a5-osk
+```
+
+首次编译需要 Apple 命令行工具，未安装时可运行 `xcode-select --install`。通过 Homebrew 安装后，用 `a5-osk` 启动，`a5-osk --path` 查看应用路径。退出应用后运行 `brew upgrade a5566123s/tap/a5-osk` 更新，或用 `brew uninstall a5-osk` 卸载。
+
+**Build from a checkout / 直接编译** — from the repository root, run
+
+```sh
+make portable
+open ".build/portable/A5 OSK.app"
+```
+
+Both builds use an ad hoc signature. macOS may ask for Accessibility access again after an update. Grant it to the copy you use in **System Settings → Privacy & Security → Accessibility**. Click the menu bar keyboard icon to toggle the panel. Right-click for settings or quit. Input methods handle composition and candidate selection.
+
+两种安装方式都使用临时签名。更新后可能需要再次授权。请只运行一个副本。需要在同一台 Mac 上反复构建并保留身份时，可参考文末的本机签名说明。
+
+## 第一次使用
+
+1. 通过上方任一方式启动 A5 OSK。菜单栏会出现键盘图标。授权后默认在后台等待点按输入框。
+2. 点面板顶部的蓝色提示条，在「系统设置 → 隐私与安全性 → 辅助功能」中开启 A5 OSK。如果列表中没有它，点「+」选择安装的 A5 OSK.app。此权限用于识别输入框和向当前应用发送按键，可在同一处撤销。
+3. 回到备忘录或其他应用，点一下要打字的位置。未连接实体键盘时面板会自动弹出。也可随时点菜单栏键盘图标手动打开。左下角显示「中」时，依次点 n、i、h、a、o，再点空格或候选项的数字。英文输入可点左下角的地球键切换。
+
+### 更新后仍显示蓝色授权提示
+
+从 Vikey 首次迁移到 A5 OSK 时，应用标识和签名都会改变。请为 A5 OSK 单独授权一次。旧版的大小、位置、自动弹出和设备选择会在首次启动时迁移。后续在这台 Mac 上使用相同签名身份和应用标识更新，通常可沿用授权。
+
+若提示一直存在，先退出并重新打开 A5 OSK。仍有蓝色提示时，按以下步骤刷新授权。
+
+1. 在「系统设置 → 隐私与安全性 → 辅助功能」列表中选中 A5 OSK，点「−」移除这条旧记录。
+2. 点「+」，按 ⇧⌘G 输入实际的应用路径，选择 A5 OSK.app 并开启开关。Homebrew 用户可以用 `a5-osk --path` 查询路径。
+3. 等待蓝色提示消失。若已经连接实体键盘，A5 OSK 会留在菜单栏。可以点菜单栏的键盘图标手动打开，检查是否已无蓝色提示条。
+
+## 菜单栏
+
+在屏幕右上方找到键盘图标，指向它会显示 A5 OSK。左键点一次显示键盘，再点一次收起。右键（或按住 Control 点按）可选择显示或隐藏键盘、设置、重新启动 A5 OSK、退出 A5 OSK。按住 ⌘ 拖动图标，可以调整它在菜单栏里的位置。
+
+在「设置 → 键盘入口」中可分别切换「加宽菜单栏按钮」和「显示悬浮球」。两项默认开启。关闭加宽后，菜单栏只保留键盘图标。
+
+黑色胶囊悬浮球默认在屏幕上方。鼠标移入会展开，左键开合键盘，右键打开与菜单栏相同的菜单。按住拖动可更换位置，松开不会切换键盘。重新启动后会记住所在屏幕和相对位置。
+
+新版悬浮球默认显示 `</>` 编程按钮，点击可展开或收起 Vibe Coding 快捷栏。点击快捷键后，快捷栏会保持展开，无需打开键盘。可在设置中关闭「悬浮球显示 Vibe Coding」，单独隐藏此入口。
+
+初始默认的七个快捷键从左到右依次为 Esc、Tab、↑、↓、粘贴（⌘V）、Shift+Enter、Enter。单击一次就向当前应用发送一次对应按键。各应用对换行或发送的处理可能不同。粘贴仅发送 ⌘V，不读取剪贴板内容。
+
+点击「＋」可从常用按键菜单选键并命名，也可直接恢复已删除的默认键。选「自定义按键…」后，在屏幕键盘上直接点一个主键，或先点修饰键再点主键。点完主键即可填写显示名称并保存，留空保存则使用默认名称。选键时不会发送按键，点「取消」或关闭窗口都不会添加。已有组合可直接改名，保存后不会重复添加。
+
+直接拖动按键可排序，右键点击可删除。按键过多时可用箭头翻页，也可把按键拖到翻页箭头上跨页调整。列表清空后仍保留「＋」。快捷栏设置（含显示名称）与主键盘分开保存。
+
+右键点快捷键，选「重命名…」可编辑显示名称，预设也能改名。例如，Ctrl+C（⌃C）可显示为「中断」，原触发组合保持不变。右键选「恢复默认名称」，或将名称留空后保存，即可复原。
+
+「重新启动 A5 OSK」会先启动新进程，确认启动成功再退出原进程。手动打开的键盘会重新显示。选「退出 A5 OSK」则停止运行，之后可从个人「应用程序」文件夹重新打开。
+
+## 自动弹出
+
+右键点菜单栏的键盘图标并打开「设置」，或点面板上的齿轮，选择「仅未连接实体键盘时」（默认）、「每次点按输入框」或「关闭自动弹出」。保持 A5 OSK 在菜单栏运行即可，退出应用后不会监测点击。
+
+- 断开实体键盘后，下一次点按可编辑的输入框会弹出键盘。点到非编辑区域或重新连接实体键盘时，默认模式下自动打开的面板会收起。手动打开的面板由你自己收起。
+- 自动弹出时面板使用点击所在屏幕的记忆位置。新屏幕默认靠近底部居中。
+- 某些鼠标和无线接收器也会向系统报告键盘功能。打开「实体键盘」子菜单，只勾选实际用来打字的设备。此设置按连接方式、厂商、型号和设备名保存，同型号同名设备共用选择。无线键盘的 USB 接收器如果一直在线，macOS 可能无法判断键盘本身是否关机。
+- 自动弹出依赖应用提供的辅助功能信息。部分自绘编辑器、游戏和远程桌面可能无法识别，仍可手动唤出键盘。
+- 拖动键盘顶部横条后，松手时键盘留在新位置。自动弹出的键盘仍会在下一次点按非编辑区域时收起。
+- 自动弹出和智能避让使用其他应用中的鼠标左键点击事件，按需获取控件位置和可编辑状态，不读取输入框内容。关闭自动弹出后，智能避让仅在键盘可见时响应。两者都关闭后移除全局鼠标监测。
+
+## 位置与半透明
+
+- 拖动顶部横条后，A5 OSK 分别记住每台显示器上的相对位置。更改分辨率时会调整位置，尽量让键盘留在可见区域内。齿轮菜单中的「移到屏幕底部」可重置当前屏幕的位置。
+- 「智能避让输入框」默认开启。点按输入框时，键盘会尽量让出整个控件，在大编辑区内优先让出点按位置。切换到不受遮挡的输入框后，键盘会回到记忆位置。临时避让不会改写这个位置。
+- 「鼠标离开后自动半透明」默认开启。鼠标移出约一秒后，不透明度降至 48%，移回后恢复手动选择的数值。齿轮菜单可以分别关闭避让和自动半透明。
+
+## 自定义快捷键
+
+1. 先点目标应用，再点键盘顶部的「⌘ 快捷键」（窄布局显示「⌘」）。它和 Fn 一样，可展开或收起数字行正上方的一排大按钮。两排可同时展开，键盘会记住展开状态。
+2. 点快捷键按钮即发送，快捷键行保持展开。空间不足时，用左右箭头翻页。预设包括查找、存储、重做、标签页操作、聚焦搜索、切换应用和截屏，按 macOS 常用键位发送，实际动作取决于系统和前台应用的快捷键设置。
+3. 点快捷键行右端的「+」，用鼠标依次点一个或多个修饰键和一个主键。点完主键即可填写显示名称并保存，留空保存则使用默认名称。例如依次点 ⌘、⇧、K，留空保存后点「⇧⌘K」即可发送。录入时不会把按键发给前台应用，点「取消」或关闭窗口都不会添加。已有组合可直接改名，保存后不会重复添加。
+4. 按住任意快捷键左右拖动，松手保存顺序。预设和自定义组合可混排。拖到翻页箭头上松手可跨页移动，拖出快捷键行松手则取消。
+5. 右键点快捷键，选「删除」即可移除。右键点「+」或在设置中选择「恢复预设快捷键」，可逐个或一起补回已删除的预设，保留现有顺序。全部删空后仍可添加或恢复。自定义组合删除后可重新录入。
+6. 右键点快捷键，选「重命名…」可编辑显示名称，预设也能改名。例如，Ctrl+C（⌃C）可显示为「中断」，原触发组合保持不变。名称与 Vibe Coding 快捷栏分开保存。右键选「恢复默认名称」，或将名称留空后保存，即可复原。
+
+## 豆包语音输入
+
+设置中的「悬浮球显示豆包语音」可独立切换，默认开启。
+
+1. 点一下目标输入框，再点悬浮球右侧的麦克风，无需打开键盘即可触发豆包免按语音。也可点键盘顶部的「豆包语音」，小号布局只显示麦克风图标。
+2. 看到豆包自己的语音浮窗后开始说话，再点同一个按钮结束。录音和转写状态以豆包浮窗为准。收起 A5 OSK 不会停止豆包的录音。
+3. 若没有唤起，请检查「豆包输入法 → 语音输入 → 免按模式」是否设为单击右 Option。若没有声音，请在豆包的「麦克风选择」中检查设备。
+
+A5 OSK 会先切换到已启用的豆包输入法，之后保持该输入法。它只模拟右 Option 快捷键，不接收或保存音频。语音识别、麦克风权限及联网由豆包管理。
+
+## 操作
+
+| 目标 | 操作 |
+| --- | --- |
+| 移动、调整大小 | 拖动顶部横条。点齿轮选择五档大小、三档不透明度或移回底部 |
+| 隐藏和唤回 | 点右上角收起键。点菜单栏键盘图标再次显示，右键打开菜单 |
+| 切换输入法 | 地球键在中文和 ABC 或美式英语间切换，右上角对话气泡可选其他输入法 |
+| 编辑文本 | 顶部提供撤销、全选、剪切、拷贝、粘贴。方向键与退格键可长按连发 |
+| 快捷键 | 依次点修饰键和目标键，如 ⌘、C。再点一次修饰键取消。支持多个修饰键 |
+| 大写和符号 | ⇧ 对下一个键有效。⇪ 保持字母大写，再点取消。它只影响本面板 |
+| 功能键 | 点 Fn 展开或收起 F1 到 F12。系统和目标应用决定功能键的实际行为 |
+
+面板按美式 ANSI 键位显示。输入法自身的中英文状态、标点设置和非美式布局可能改变结果。部分受保护的输入框可能不接受合成按键。A5 OSK 不记录输入内容，也不读取剪贴板。工具栏通过系统快捷键完成编辑。输入法和目标应用按各自的设置处理文本。
+
+设置中的「高亮实体按键」可独立切换，默认开启。仅在键盘显示且高亮开启时，A5 OSK 才读取屏幕键位对应实体键的当前按下状态，按下时高亮，松开即复原。不保存按键历史、不读取字符、不上传按键数据。系统安全输入启用时暂停高亮。屏幕共享时可关闭此开关。
+
+## 构建与验证
+
+日常测试或从源码试用请使用 `make portable`。以下是可选的固定本机签名流程，需要 macOS 14 或以上及 Apple Command Line Tools。
+
+- 首次在本机运行 `make setup-signing`，在登录钥匙串创建专用、不可导出的签名私钥和有效期约十年的自签名证书。证书指纹保存在 `~/Library/Application Support/A5 OSK/Signing/identity.sha1`。无需设置系统信任。首次签名可能要求在钥匙串中确认 codesign 使用该密钥。
+- 运行 `make` 构建 `A5 OSK.app`。应用标识固定为 `local.a5osk.keyboard`，签名要求同时匹配该标识和本机证书。缺少身份时构建会停止，不会自动换用临时签名。
+- 运行 `make test-signing` 验证不同构建的签名能相互识别，并检查临时签名无法通过。此测试不授予或更改系统权限。安装后如需诊断，可执行 `open -n -g --stdout "$PWD/.build/access.txt" "$HOME/Applications/A5 OSK.app" --args --check-accessibility`，查看 `.build/access.txt` 中的辅助功能和按键发送权限状态。
+- 更新时先退出旧版，再将验证通过的应用替换到 `~/Applications/A5 OSK.app`。保留原钥匙串身份和指纹。更换证书、应用标识或 Mac 后可能需要重新授权。此签名只用于本机，开源仓库不包含私钥。
+
+执行 `make test` 校验键位、布局、模拟鼠标事件、修饰键、事件生成及权限拦截。测试将按键送入内存中的记录器，预览图在 `.build/` 下。自动弹出测试覆盖三种模式、设备连接变化、显示与隐藏和手动操作。原生控件测试需要图形会话，无显示器时会标记为跳过。
+
+主要测试环境为 Apple 芯片和 macOS 15.4.1。Intel Mac 和不同第三方编辑器的兼容性仍需验证。
+
+## Privacy / 隐私
+
+A5 OSK uses Accessibility to identify editable controls and post the keys you click. Optional physical-key highlighting checks the current state of displayed keys while the panel is visible. The app stores settings and shortcut names locally. It does not record typed text, read clipboard contents, or capture audio. Third-party input methods process input under their own policies.
+
+## License / 许可
+
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE) · `LicenseRef-MITNC-1.0`
+
+Source available under the [version 1.0 terms](https://github.com/the-shop/mitnc/tree/main/versions/MITNC-1.0). Section 2 excludes Anthropic and the other parties it defines. The license includes redistribution conditions. See [LICENSE](LICENSE) for the complete terms.
+
+本项目公开源码，使用 MITNC-1.0。第 2 节列出的排除方不获授权，其他使用者须遵守许可和再分发条件。完整条款以 [LICENSE](LICENSE) 为准。贡献前请阅读[贡献指南](CONTRIBUTING.md)。
