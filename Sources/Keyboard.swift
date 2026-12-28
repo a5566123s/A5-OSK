@@ -65,7 +65,29 @@ final class Keyboard {
         get { fade.opacity }
         set { fade.opacity = newValue }
     }
+    private var input: Placement.Input?
     private var dragTimer: Timer?
+    private weak var pinButton: Tile?
+    private weak var dragHandle: Handle?
+    var dragLocked: Bool {
+        get { panel.surface.dragLocked }
+        set {
+            defaults.set(newValue, forKey: "keyboardDragLocked")
+            panel.surface.dragLocked = newValue
+            updatePin()
+        }
+    }
+    private func updatePin() {
+        guard let button = pinButton else { return }
+        button.selected = dragLocked
+        button.icon = dragLocked ? "pin.fill" : "pin"
+        if !button.title.isEmpty { button.title = dragLocked ? "已固定" : "固定" }
+        button.toolTip = dragLocked ? "取消固定，允许拖动键盘" : "固定键盘位置，禁止拖动"
+        button.setAccessibilityLabel(button.toolTip)
+        button.setAccessibilityValue(dragLocked)
+        dragHandle?.alphaValue = dragLocked ? 0.25 : 1
+        dragHandle?.toolTip = dragLocked ? "已固定，点图钉解除" : "拖动键盘"
+    }
     var onDragStart: (() -> Void)?
 
     init(defaults: UserDefaults = .standard) {
@@ -75,12 +97,14 @@ final class Keyboard {
         fade = PanelFade(panel: panel, defaults: defaults)
         highlights = HardwareHighlights(panel: panel, fade: fade, defaults: defaults)
         positions.importLegacyPosition()
+        panel.surface.dragLocked = defaults.bool(forKey: "keyboardDragLocked")
         onStroke = { [weak self] stroke in self?.sender.send(stroke) }
         panel.surface.onDragStart = { [weak self] in self?.beginDrag() }
     }
 
     private func beginDrag() {
         onDragStart?()
+        input = nil
         let start = frame.origin
         let startAreaSize = panel.screen?.visibleFrame.size
         dragTimer?.invalidate()
@@ -128,20 +152,8 @@ final class Keyboard {
     }
 
     func place(on screen: NSScreen, avoiding bounds: CGRect? = nil, click: CGPoint? = nil) {
-        let area = screen.visibleFrame
-        let home = positions.preferred(size: frame.size, area: area, id: PanelPositions.identifier(screen))
-        var next = home
-        if smartAvoidance {
-            if let bounds, bounds.intersects(area) {
-                next = Placement.avoiding(bounds, preferred: home, in: area)
-            }
-            // A large document can occupy the entire screen. Protect the actual click first.
-            if let click, bounds == nil || next.insetBy(dx: -12, dy: -12).contains(click) {
-                let target = CGRect(x: click.x - 8, y: click.y - 16, width: 16, height: 32)
-                next = Placement.avoiding(target, preferred: home, in: area)
-            }
-        }
-        if frame.origin != next.origin { panel.setFrameOrigin(next.origin) }
+        input = smartAvoidance ? Placement.Input(bounds: bounds, click: click, in: screen.visibleFrame) : nil
+        layout(permission: displayedPermission, screenFrame: screen.visibleFrame, reposition: screen)
     }
 
     func showAutomatically(near point: NSPoint, bounds: CGRect? = nil) {
@@ -194,7 +206,9 @@ final class Keyboard {
         return button
     }
 
-    func layout(centered: Bool = false, permission: Bool? = nil, screenFrame: NSRect? = nil) {
+    func layout(centered: Bool = false, permission: Bool? = nil, screenFrame: NSRect? = nil,
+                reposition: NSScreen? = nil) {
+        if centered { input = nil }
         let area = screenFrame ?? (centered ? NSScreen.main : panel.screen)?.visibleFrame
             ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         displayedPermission = permission ?? sender.permitted
@@ -205,23 +219,39 @@ final class Keyboard {
         let w = min(requested, area.width - 16)
         // Limit height on ultrawide desktops without shrinking below the old XL preset.
         let maxScale = adaptive ? max(1200 / 920.0, area.height / 640) : 1.32
-        let scale = min(w / 920, maxScale)
-        let toolScale = adaptive ? max(1, scale) : 1
-        let top = (48 * toolScale).rounded()
-        let gap = ((adaptive ? 4 : 6) * scale).rounded()
-        let pad = ((adaptive ? 8 : 12) * scale).rounded()
-        let available = area.height - pad - top - banner - 16
         let showShortcuts = shortcutsVisible && vibeCapture == nil
         let functions = self.functions || vibeCapture != nil
-        let desiredRow = (58 * scale).rounded()
-        let extra: CGFloat = showShortcuts ? min(max(52, desiredRow), floor(available / 6)) : 0
-        let rowHeight = min(desiredRow, floor((available - extra) / (functions ? 5.76 : 5)))
-        let fnHeight: CGFloat = functions ? (rowHeight * 0.76).rounded() : 0
-        let h = top + banner + fnHeight + extra + rowHeight * 5 + pad - gap
-        let x = (centered ? area.midX : frame.midX) - w / 2
-        let y = centered ? area.minY + 18 : frame.minY
-        let origin = NSPoint(x: max(area.minX, min(x, area.maxX - w)).rounded(), y: max(area.minY, min(y, area.maxY - h)).rounded())
-        panel.setFrame(NSRect(origin: origin, size: NSSize(width: w, height: h)), display: false)
+        let normalScale = min(w / 920, maxScale)
+        func rows(limit: CGFloat? = nil) -> KeyboardRows {
+            KeyboardRows(scale: normalScale, adaptive: adaptive, functions: functions,
+                         shortcuts: showShortcuts, banner: banner, screenHeight: area.height, limit: limit)
+        }
+        var metrics = rows()
+        var next = NSRect(x: (centered ? area.midX : frame.midX) - w / 2,
+                          y: centered ? area.minY + 18 : frame.minY, width: w, height: metrics.height)
+        if let screen = reposition ?? (input == nil ? nil : panel.screen) {
+            let id = PanelPositions.identifier(screen)
+            next = positions.preferred(size: next.size, area: area, id: id)
+            if let input {
+                let plan = input.plan(preferred: next, in: area)
+                if plan.height < metrics.height {
+                    metrics = rows(limit: plan.height)
+                    next = positions.preferred(size: CGSize(width: w, height: metrics.height), area: area, id: id)
+                }
+                next = Placement.avoiding(plan.target, preferred: next, in: area)
+            }
+        } else {
+            next = Placement.clamped(next, in: area)
+        }
+        // A normal focus change should not recreate keys or clear modifiers.
+        if reposition != nil && frame.size == next.size {
+            if frame.origin != next.origin { panel.setFrameOrigin(next.origin) }
+            return
+        }
+        panel.setFrame(next, display: false)
+        let scale = metrics.scale, toolScale = metrics.toolScale, top = metrics.top
+        let gap = metrics.gap, pad = metrics.pad, rowHeight = metrics.row
+        let extra = metrics.extra, fnHeight = metrics.fn
         panel.contentView?.subviews = []
         keys.removeAll()
         state.clear()
@@ -325,23 +355,33 @@ final class Keyboard {
         grip.wantsLayer = true
         grip.layer?.backgroundColor = NSColor.systemGray.withAlphaComponent(0.55).cgColor
         grip.layer?.cornerRadius = 2.5 * scale
-        grip.toolTip = "拖动键盘"
+        dragHandle = grip
         panel.contentView?.addSubview(grip)
-        func control(_ index: Int, _ name: String, _ icon: String, _ tip: String, action: @escaping (Tile) -> Void) -> Tile {
-            tile(NSRect(x: w - pad - stride * CGFloat(index), y: 7, width: stride - 2, height: 34), name, .tool,
-                 name.isEmpty ? 16 : 14, icon: icon, help: tip, action: action)
+        let space = w / 2 - pad - 36
+        let pinWidth: CGFloat = w >= 920 ? 80 : 0
+        let step = min(46, floor((space - (named ? 100 : 0) - pinWidth) /
+                                 (pinWidth > 0 ? 6 : (named ? 7 : 8))))
+        var right = w - pad
+        @discardableResult
+        func control(_ name: String, _ icon: String, _ tip: String, width: CGFloat? = nil,
+                     action: @escaping (Tile) -> Void) -> Tile {
+            let slot = width ?? step
+            right -= slot
+            return tile(NSRect(x: right, y: 7, width: slot - 2, height: 34), name, .tool,
+                        name.isEmpty ? 16 : (icon.isEmpty ? 14 : 13), icon: icon, help: tip, action: action)
         }
-        _ = control(1, "", "keyboard.chevron.compact.down", "隐藏键盘 · 点菜单栏键盘图标恢复") { [weak self] _ in self?.hide() }
-        _ = control(2, "", "gearshape", "设置") { [weak self] in self?.onOptions?($0) }
-        _ = control(3, "", "character.bubble", "选择输入法") { [weak self] in self?.onInputMenu?($0) }
-        control(4, "Fn", "", "显示或隐藏功能键") { [weak self] _ in
+        control("", "keyboard.chevron.compact.down", "隐藏键盘 · 点菜单栏键盘图标恢复") { [weak self] _ in self?.hide() }
+        control("", "gearshape", "设置") { [weak self] in self?.onOptions?($0) }
+        control("", "character.bubble", "选择输入法") { [weak self] in self?.onInputMenu?($0) }
+        control("Fn", "", "显示或隐藏功能键") { [weak self] _ in
             guard let self else { return }
             functions.toggle()
             layout()
         }.selected = functions
-        _ = control(5, "esc", "", "退出键") { [weak self] view in self?.press(KeyLayout.functionRow[0], view: view) }
-        let voiceWidth: CGFloat = named ? 100 : stride
-        tile(NSRect(x: w - pad - stride * 5 - voiceWidth, y: 7, width: voiceWidth - 3, height: 34),
+        control("esc", "", "退出键") { [weak self] view in self?.press(KeyLayout.functionRow[0], view: view) }
+        let voiceWidth: CGFloat = named ? 100 : step
+        right -= voiceWidth
+        tile(NSRect(x: right, y: 7, width: voiceWidth - 3, height: 34),
              named ? "豆包语音" : "", .banner, named ? 13 : 16, icon: "mic.fill",
              help: "豆包语音 · 点一下开始，再点一下结束（右 Option）") { [weak self] button in
             guard let self else { return }
@@ -350,6 +390,10 @@ final class Keyboard {
             guard displayedPermission else { onAccess?(); return }
             onVoice?(button)
         }
+        control("", BottomKeyboardIcon.name, "移到屏幕底部") { [weak self] _ in self?.show(centered: true) }
+        pinButton = control(pinWidth > 0 ? "固定" : "", "pin", "固定键盘位置",
+                            width: pinWidth > 0 ? pinWidth : step) { [weak self] _ in self?.dragLocked.toggle() }
+        updatePin()
     }
 
     func chooseVibeKey(_ updated: @escaping (Shortcut) -> Void) {
@@ -588,5 +632,32 @@ final class Keyboard {
               destination == NSWorkspace.shared.frontmostApplication?.processIdentifier else { held = nil; return }
         stroke.repeating = true
         send(stroke)
+    }
+}
+
+// Compute the full and temporarily fitted layouts without resizing the live
+// panel twice. A height limit never changes the saved width or scale preset.
+private struct KeyboardRows {
+    let scale, toolScale, top, gap, pad, extra, row, fn, height: CGFloat
+
+    init(scale normal: CGFloat, adaptive: Bool, functions: Bool, shortcuts: Bool,
+         banner: CGFloat, screenHeight: CGFloat, limit: CGFloat?) {
+        let rows: CGFloat = functions ? 5.76 : 5
+        if let limit {
+            let units = 48 + (rows + (shortcuts ? 1 : 0)) * 58 + (adaptive ? 4 : 6)
+            scale = min(normal, max(0.5, (limit - banner) / units))
+        } else {
+            scale = normal
+        }
+        toolScale = adaptive ? max(1, scale) : 1
+        top = (48 * toolScale).rounded()
+        gap = ((adaptive ? 4 : 6) * scale).rounded()
+        pad = ((adaptive ? 8 : 12) * scale).rounded()
+        let available = min(screenHeight - 16, (limit ?? screenHeight) + gap) - pad - top - banner
+        let desired = (58 * scale).rounded()
+        extra = shortcuts ? min(max(52, desired), floor(available / 6)) : 0
+        row = min(desired, floor((available - extra) / rows))
+        fn = functions ? (row * 0.76).rounded() : 0
+        height = top + banner + fn + extra + row * 5 + pad - gap
     }
 }

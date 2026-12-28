@@ -164,6 +164,8 @@ struct KeyboardTests {
             try! bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/pill.png"))
         }
         testLauncherScale()
+        testTouchSettings()
+        testInputAvoidance()
         testScreenWidthPercent()
         let panel = keyboard.panel
         let view = panel.contentView!
@@ -193,7 +195,9 @@ struct KeyboardTests {
                         let direct = tiles.filter { $0.style == .shortcut }
                         let arrows = tiles.filter { ["chevron.left", "chevron.right"].contains($0.icon) }
                         let add = tiles.filter { $0.icon == "plus" }
-                        precondition(tiles.count == 74 + (fn ? 13 : 0) + (access ? 0 : 1) + direct.count + add.count + arrows.count)
+                        precondition(tiles.count == 76 + (fn ? 13 : 0) + (access ? 0 : 1) + direct.count + add.count + arrows.count)
+                        precondition(tiles.contains { $0.icon == "pin" })
+                        precondition(tiles.contains { $0.icon == BottomKeyboardIcon.name })
                         precondition(add.count == (expanded ? 1 : 0))
                         precondition(tiles.first { $0.icon == "command" }?.selected == expanded)
                         if expanded {
@@ -214,7 +218,11 @@ struct KeyboardTests {
                             precondition(!tile.frame.intersects(grip.frame))
                             precondition(view.bounds.contains(tile.frame))
                             precondition(!tiles.dropFirst(index + 1).contains { $0.frame.intersects(tile.frame) })
-                            precondition(tile.icon.isEmpty || NSImage(systemSymbolName: tile.icon, accessibilityDescription: nil) != nil, tile.icon)
+                            if tile.icon == BottomKeyboardIcon.name {
+                                precondition(tile.toolTip == "移到屏幕底部" && BottomKeyboardIcon.image.isValid)
+                            } else if !tile.icon.isEmpty {
+                                precondition(NSImage(systemSymbolName: tile.icon, accessibilityDescription: nil) != nil, tile.icon)
+                            }
                         }
                         if w == 640 && fn && access {
                             panel.appearance = NSAppearance(named: .darkAqua)
@@ -546,6 +554,132 @@ struct KeyboardTests {
         print("PASS: popup lifecycle, hardware gate, manual override, accessibility roles")
         print("PASS: 40 layouts, focus policy, clicks, modifiers, CGEvent pairs and permission gate")
     }
+}
+
+private func testInputAvoidance() {
+    guard let screen = NSScreen.main, screen.visibleFrame.height >= 550 else { return }
+    let suite = "local.a5osk.tests.avoidance." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let keys = Keyboard(defaults: defaults)
+    keys.panel.ignoresMouseEvents = true
+    keys.opacity = 0
+    defer { keys.hide() }
+    let controller = AutoShow(keyboard: keys, defaults: defaults)
+    let area = screen.visibleFrame
+    let originY = NSScreen.screens.first!.frame.maxY
+    let middle = CGRect(x: area.midX - 130, y: area.midY - 20, width: 260, height: 40)
+    let upper = middle.offsetBy(dx: 0, dy: area.height / 2 - 48)
+    func focus(_ box: CGRect, mode: AutoMode) {
+        controller.apply(mode: mode, connected: false, editable: true,
+                         point: CGPoint(x: box.midX, y: originY - box.midY),
+                         bounds: CGRect(x: box.minX, y: originY - box.maxY, width: box.width, height: box.height))
+        precondition(keys.panel.isVisible && area.contains(keys.frame))
+        precondition(!keys.frame.intersects(box))
+    }
+    keys.screenWidthPercent = 100
+    keys.functions = true
+    keys.dragLocked = true
+    keys.show(centered: true)
+    let home = keys.frame
+    keys.hide()
+    focus(middle, mode: .always)
+    precondition(controller.automatic && keys.frame.width == home.width && keys.dragLocked)
+    focus(upper, mode: .always)
+    if home.maxY + 12 <= upper.minY { precondition(keys.frame == home) }
+    keys.show()
+    focus(middle, mode: .off)
+    precondition(!controller.automatic)
+    for shortcuts in [true, false] {
+        keys.shortcutsVisible = shortcuts
+        keys.layout()
+        precondition(!keys.frame.intersects(middle) && keys.frame.width == home.width)
+        let buttons = keys.panel.surface.subviews.compactMap { $0 as? Tile }
+        for button in buttons { precondition(keys.panel.surface.bounds.contains(button.frame)) }
+    }
+    keys.place(on: screen, avoiding: area, click: CGPoint(x: area.midX, y: area.midY))
+    precondition(!keys.frame.contains(CGPoint(x: area.midX, y: area.midY)))
+    keys.smartAvoidance = false
+    precondition(keys.frame == home && keys.screenWidthPercent == 100)
+    keys.place(on: screen, avoiding: middle)
+    precondition(keys.frame == home)
+    keys.smartAvoidance = true
+    keys.place(on: screen, avoiding: middle)
+    precondition(!keys.frame.intersects(middle))
+    keys.show(centered: true)
+    precondition(keys.frame == home)
+    print("PASS: automatic and manual avoidance, pinned full width, shortcuts, large editor and restoration")
+}
+
+private func testTouchSettings() {
+    let suite = "local.a5osk.tests.settings." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let keys = Keyboard(defaults: defaults)
+    let launcher = LauncherPanel(defaults: defaults)
+    let model = SettingsModel(keyboard: keys, launcher: launcher,
+                              autoShow: AutoShow(keyboard: keys, defaults: defaults),
+                              lockKeyboard: LockKeyboardLink(), defaults: defaults)
+    let panel = keys.panel
+    panel.alphaValue = 0
+    panel.ignoresMouseEvents = true
+    defer { keys.hide() }
+    model.selectWidth(percent: 100)
+    precondition(keys.screenWidthPercent == 100 && panel.isVisible)
+    model.selectWidth(points: 920)
+    precondition(keys.screenWidthPercent == 0 && keys.width == 920)
+    let buttons = panel.surface.subviews.compactMap { $0 as? Tile }
+    let pin = buttons.first { $0.icon == "pin" }!
+    pin.action?()
+    precondition(keys.dragLocked && pin.selected && pin.icon == "pin.fill")
+    precondition(Keyboard(defaults: defaults).dragLocked)
+    var dragged = false
+    keys.onDragStart = { dragged = true }
+    let press = NSEvent.mouseEvent(with: .leftMouseDown,
+        location: NSPoint(x: panel.frame.width / 2, y: panel.frame.height - 15), modifierFlags: [],
+        timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+    panel.surface.mouseDown(with: press)
+    precondition(!dragged)
+    let area = panel.screen!.visibleFrame
+    panel.setFrameOrigin(NSPoint(x: area.minX, y: area.maxY - panel.frame.height))
+    buttons.first { $0.icon == BottomKeyboardIcon.name }!.action?()
+    precondition(abs(keys.frame.midX - area.midX) <= 1 && abs(keys.frame.minY - area.minY - 18) <= 1)
+    precondition(keys.dragLocked)
+    keys.dragLocked = false
+    precondition(!Keyboard(defaults: defaults).dragLocked)
+    let settings = SettingsWindow(model: model)
+    settings.alphaValue = 0
+    settings.ignoresMouseEvents = true
+    settings.present(on: panel.screen)
+    for page in SettingsPage.allCases {
+        model.selectPage(page)
+        settings.contentView?.layoutSubtreeIfNeeded()
+        precondition(model.page == page && settings.isVisible)
+    }
+    model.close()
+    precondition(!settings.isVisible)
+    var taps = 0, holds = 0
+    let pill = launcher.pill
+    pill.toggle = { taps += 1 }
+    pill.openSettings = { holds += 1 }
+    func gesture(_ type: NSEvent.EventType, _ time: TimeInterval, x: CGFloat = 20) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 15), modifierFlags: [],
+            timestamp: time, windowNumber: launcher.windowNumber, context: nil,
+            eventNumber: 1, clickCount: 1, pressure: 1)!
+    }
+    pill.mouseDown(with: gesture(.leftMouseDown, 0))
+    pill.mouseUp(with: gesture(.leftMouseUp, 0.1))
+    precondition(taps == 1 && holds == 0)
+    pill.mouseDown(with: gesture(.leftMouseDown, 1))
+    pill.mouseUp(with: gesture(.leftMouseUp, 1.6, x: 22))
+    precondition(taps == 1 && holds == 1)
+    var finishedDrag = false
+    pill.onDrag = { _, finished in finishedDrag = finished }
+    pill.mouseDown(with: gesture(.leftMouseDown, 2))
+    pill.mouseDragged(with: gesture(.leftMouseDragged, 2.2, x: 36))
+    pill.mouseUp(with: gesture(.leftMouseUp, 2.7))
+    precondition(finishedDrag && taps == 1 && holds == 1)
+    print("PASS: touch settings, pin, bottom placement, launcher tap and hold")
 }
 
 private func testLauncherScale() {

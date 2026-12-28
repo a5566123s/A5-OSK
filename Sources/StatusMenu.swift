@@ -35,22 +35,16 @@ enum StatusMenu {
         type == .rightMouseUp || (type == .leftMouseUp && modifiers.contains(.control))
     }
 
-    static func make(visible: Bool, settings: NSMenu, toggle: @escaping () -> Void,
+    static func make(visible: Bool, settings: @escaping () -> Void, toggle: @escaping () -> Void,
                      restart: @escaping () -> Void, quit: @escaping () -> Void) -> NSMenu {
         let menu = NSMenu(title: "A5 OSK")
         menu.addItem(Command(visible ? "隐藏键盘" : "显示键盘",
                              icon: visible ? "keyboard.chevron.compact.down" : "keyboard", run: toggle))
-        let preferences = menu.addItem(withTitle: "设置", action: nil, keyEquivalent: "")
-        preferences.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
-        preferences.submenu = settings
+        menu.addItem(Command("设置", icon: "gearshape", run: settings))
         menu.addItem(.separator())
         menu.addItem(Command("重新启动 A5 OSK", icon: "arrow.clockwise", run: restart))
         menu.addItem(Command("退出 A5 OSK", icon: "power", run: quit))
         return menu
-    }
-
-    static func lockScreenKeyboardSettings(run: @escaping () -> Void) -> NSMenuItem {
-        Command("锁屏键盘设置…", icon: "lock", run: run)
     }
 
     final class Command: NSMenuItem {

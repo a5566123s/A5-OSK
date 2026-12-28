@@ -113,6 +113,10 @@ final class AutoShow {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(115), execute: work)
     }
 
+    private func appKitPoint(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+    }
+
     private func appKitFrame(_ rect: CGRect) -> CGRect {
         CGRect(x: rect.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - rect.maxY,
                width: rect.width, height: rect.height)
@@ -124,18 +128,19 @@ final class AutoShow {
               pid != ProcessInfo.processInfo.processIdentifier else { return }
         let ticket = revision
         queue.async { [weak self] in
-            let bounds = EditableTarget.focusedFrame(pid: pid)
+            let focus = EditableTarget.focused(pid: pid)
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.revision == ticket, self.keyboard.panel.isVisible,
                       self.keyboard.smartAvoidance, let screen = self.keyboard.panel.screen,
                       NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
-                self.keyboard.place(on: screen, avoiding: bounds.map(self.appKitFrame))
+                self.keyboard.place(on: screen, avoiding: focus.map { self.appKitFrame($0.bounds) },
+                                    click: focus?.caret.map(self.appKitPoint))
             }
         }
     }
 
     func apply(mode: AutoMode, connected: Bool, editable: Bool?, point: CGPoint, bounds: CGRect? = nil) {
-        let location = NSPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+        let location = appKitPoint(point)
         let target = bounds.map(appKitFrame)
         switch PopupPolicy.action(mode: mode, connected: connected, editable: editable,
                                   visible: keyboard.panel.isVisible, automatic: automatic) {

@@ -6,18 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var autoShow = AutoShow(keyboard: keyboard)
     private let launcher = LauncherPanel()
     private let lockKeyboard = LockKeyboardLink()
-    private var wide: Bool {
-        get { UserDefaults.standard.bool(forKey: "wideMenuItem") }
-        set { UserDefaults.standard.set(newValue, forKey: "wideMenuItem"); StatusMenu.setWide(newValue, on: item) }
-    }
-    private var floating: Bool {
-        get { UserDefaults.standard.bool(forKey: "showLauncher") }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "showLauncher")
-            if newValue { launcher.showAtSavedPosition() }
-            else { launcher.orderOut(nil) }
-        }
-    }
+    private lazy var settings = SettingsModel(keyboard: keyboard, launcher: launcher,
+                                              autoShow: autoShow, lockKeyboard: lockKeyboard)
+    private var settingsWindow: SettingsWindow?
     private var awaitingAccess = false
     private var item: NSStatusItem!
     private var timer: Timer?
@@ -25,15 +16,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var restarting = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        UserDefaults.standard.register(defaults: ["wideMenuItem": true, "showLauncher": true])
         ShortcutNameEditor.shared.keyboard = keyboard
         item = StatusMenu.install(target: self, action: #selector(toggle))
-        StatusMenu.setWide(wide, on: item)
+        settings.onWide = { [weak self] wide in
+            if let item = self?.item { StatusMenu.setWide(wide, on: item) }
+        }
+        settings.openPrivacy = { [weak self] in self?.access() }
+        settings.openLockSettings = { [weak self] in self?.showLockScreenKeyboardSettings() }
+        StatusMenu.setWide(settings.wide, on: item)
+        launcher.pill.openSettings = { [weak self] in self?.showSettings() }
         launcher.pill.toggle = { [weak self] in self?.changeVisibility() }
         launcher.pill.openMenu = { [weak self] view in self?.showMenu(from: view) }
         launcher.pill.keyboardVisible = keyboard.panel.isVisible
         keyboard.onVisibilityChange = { [weak self] visible in self?.launcher.pill.keyboardVisible = visible }
-        if floating { launcher.showAtSavedPosition() }
+        if settings.floating { launcher.showAtSavedPosition() }
         keyboard.onVoice = { [weak self] button in self?.voice.toggle(from: button) }
         launcher.pill.onVoice = { [weak self] button in
             guard let self else { return }
@@ -49,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyboard.sender.send(stroke)
         }
         keyboard.onAccess = { [weak self] in self?.access() }
-        keyboard.onOptions = { [weak self] in self?.settings($0) }
+        keyboard.onOptions = { [weak self] _ in self?.showSettings() }
         keyboard.onInputMenu = { [weak self] in self?.inputs($0) }
         autoShow.configure()
         lockKeyboard.refresh()
@@ -60,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             keyboard.layout(centered: true)
         }
+        if CommandLine.arguments.contains("--show-settings") { showSettings() }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
             if self.awaitingAccess && self.keyboard.sender.permitted {
@@ -69,13 +66,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.keyboard.refresh()
             self.autoShow.checkConnection()
             self.lockKeyboard.refresh()
+            if self.settingsWindow?.isVisible == true { self.settings.refresh() }
         }
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
     @objc private func screensChanged() {
-        if floating { launcher.showAtSavedPosition() }
+        if settings.floating { launcher.showAtSavedPosition() }
         guard let screen = keyboard.panel.screen ?? NSScreen.main else { return }
         keyboard.layout(centered: true, screenFrame: screen.visibleFrame)
         keyboard.place(on: screen)
@@ -95,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showMenu(from button: NSView) {
-        let menu = StatusMenu.make(visible: keyboard.panel.isVisible, settings: preferences(),
+        let menu = StatusMenu.make(visible: keyboard.panel.isVisible, settings: { [weak self] in self?.showSettings() },
                                    toggle: { [weak self] in self?.changeVisibility() },
                                    restart: { [weak self] in self?.restart() },
                                    quit: { [weak self] in self?.quit() })
@@ -118,22 +116,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func access() {
-        guard !keyboard.sender.permitted else { keyboard.refresh(); return }
+        guard !AXIsProcessTrusted() else { keyboard.refresh(); return }
         if !requested {
             requested = true
-            if CGRequestPostEventAccess() { keyboard.refresh(); return }
+            if CGRequestPostEventAccess() && AXIsProcessTrusted() { keyboard.refresh(); return }
         }
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
     }
 
-    @objc private func toggleLockKeyboard() {
-        if !lockKeyboard.enabled && !AXIsProcessTrusted() {
-            access()
-            return
-        }
-        lockKeyboard.enabled.toggle()
+    private func showSettings() {
+        if settingsWindow == nil { settingsWindow = SettingsWindow(model: settings) }
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
+        settingsWindow?.present(on: screen)
     }
 
     private func showLockScreenKeyboardSettings() {
@@ -161,94 +157,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         row.state = checked ? .on : .off
     }
 
-    private func preferences() -> NSMenu {
-        let menu = NSMenu()
-        menu.addItem(.sectionHeader(title: "点按输入框时自动弹出"))
-        for (index, mode) in AutoMode.allCases.enumerated() {
-            entry(menu, mode.title, #selector(selectMode), value: index, checked: mode == autoShow.mode)
-        }
-        let devices = HardwareKeyboard.devices()
-        let ignored = autoShow.excluded
-        let count = devices?.filter { !ignored.contains($0.id) }.count
-        let label = count.map { "实体键盘（已连接 " + String($0) + " 台）" } ?? "实体键盘（未能检测）"
-        let deviceItem = menu.addItem(withTitle: label, action: nil, keyEquivalent: "")
-        let submenu = NSMenu()
-        submenu.addItem(.sectionHeader(title: "勾选实际用于打字的设备"))
-        for device in devices ?? [] {
-            entry(submenu, device.name, #selector(toggleDevice), checked: !ignored.contains(device.id))
-            submenu.items.last?.representedObject = device.id
-        }
-        if devices?.isEmpty == true { submenu.addItem(.sectionHeader(title: "未检测到键盘设备")) }
-        if !ignored.isEmpty {
-            submenu.addItem(.separator())
-            entry(submenu, "恢复识别所有设备", #selector(resetDevices))
-        }
-        deviceItem.submenu = submenu
-        menu.addItem(.separator())
-        menu.addItem(.sectionHeader(title: "键盘入口"))
-        entry(menu, "加宽菜单栏按钮", #selector(toggleWide), checked: wide)
-        entry(menu, "显示悬浮球", #selector(toggleLauncher), checked: floating)
-        let sizes = NSMenu()
-        for percent in LauncherPanel.scaleOptions {
-            let label = percent == 100 ? "100%（标准）" : "\(percent)%"
-            entry(sizes, label, #selector(launcherSize), value: percent, checked: launcher.scalePercent == percent)
-        }
-        menu.addItem(withTitle: "悬浮球大小", action: nil, keyEquivalent: "").submenu = sizes
-        entry(menu, "悬浮球显示豆包语音", #selector(toggleVoice), checked: launcher.voiceEnabled)
-        entry(menu, "悬浮球显示 Vibe Coding", #selector(toggleCoding), checked: launcher.codingEnabled)
-        entry(menu, "高亮实体按键", #selector(toggleHighlights), checked: keyboard.highlights.enabled)
-        if let restore = keyboard.restoreMenu() {
-            menu.addItem(withTitle: "恢复预设快捷键", action: nil, keyEquivalent: "").submenu = restore
-        }
-        menu.addItem(.separator())
-        menu.addItem(.sectionHeader(title: "键盘大小"))
-        let percent = keyboard.screenWidthPercent
-        for (width, title) in [(640,"小号"), (780,"紧凑"), (920,"标准"), (1080,"大号"), (1200,"特大")] {
-            entry(menu, title, #selector(size), value: width, checked: percent == 0 && Int(keyboard.width) == width)
-        }
-        for (value, title) in [(80, "屏宽 80%"), (100, "全宽（平板远程）")] {
-            entry(menu, title, #selector(relativeSize), value: value, checked: percent == value)
-        }
-        menu.addItem(.separator())
-        menu.addItem(.sectionHeader(title: "不透明度"))
-        for percent in [100, 85, 70] {
-            entry(menu, String(percent) + "%", #selector(opacity), value: percent, checked: Int((keyboard.opacity * 100).rounded()) == percent)
-        }
-        menu.addItem(.separator())
-        entry(menu, "鼠标离开后自动半透明", #selector(toggleFade), checked: keyboard.fade.enabled)
-        entry(menu, "智能避让输入框", #selector(toggleAvoidance), checked: keyboard.smartAvoidance)
-        entry(menu, "移到屏幕底部", #selector(resetPosition))
-        menu.addItem(.separator())
-        entry(menu, "锁屏键盘联动", #selector(toggleLockKeyboard), checked: lockKeyboard.enabled)
-        menu.items.last?.toolTip = "锁屏时显示系统辅助功能键盘，解锁后只收起由 A5 OSK 打开的键盘"
-        if lockKeyboard.failed {
-            menu.addItem(.sectionHeader(title: "联动未完成，请检查输入法菜单与辅助功能权限"))
-        }
-        menu.addItem(StatusMenu.lockScreenKeyboardSettings { [weak self] in
-            self?.showLockScreenKeyboardSettings()
-        })
-        if !keyboard.sender.permitted { entry(menu, "打开辅助功能设置…", #selector(openAccess)) }
-        return menu
-    }
-
-    private func settings(_ view: NSView) {
-        let menu = preferences()
-        menu.addItem(.separator())
-        entry(menu, "隐藏键盘", #selector(changeVisibility))
-        entry(menu, "重新启动 A5 OSK", #selector(restart))
-        entry(menu, "退出 A5 OSK", #selector(quit))
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.bounds.maxY), in: view)
-    }
-
-    @objc private func selectMode(_ item: NSMenuItem) {
-        autoShow.mode = AutoMode.allCases[item.tag]
-    }
-    @objc private func toggleDevice(_ item: NSMenuItem) {
-        guard let id = item.representedObject as? String else { return }
-        autoShow.excluded.formSymmetricDifference([id])
-    }
-    @objc private func resetDevices() { autoShow.excluded = [] }
-
     private func inputs(_ view: NSView) {
         let menu = NSMenu()
         let selected = InputMethod.current?.id
@@ -273,31 +181,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if keyboard.panel.isVisible { keyboard.hide() }
         else { keyboard.show(); autoShow.avoidCurrentFocus() }
     }
-    @objc private func toggleWide() { wide.toggle() }
-    @objc private func toggleLauncher() { floating.toggle() }
-    @objc private func launcherSize(_ item: NSMenuItem) { launcher.scalePercent = item.tag }
-    @objc private func toggleVoice() { launcher.voiceEnabled.toggle() }
-    @objc private func toggleCoding() { launcher.codingEnabled.toggle() }
-    @objc private func toggleHighlights() { keyboard.highlights.enabled.toggle() }
-    @objc private func toggleFade() { keyboard.fade.enabled.toggle() }
-    @objc private func toggleAvoidance() {
-        keyboard.smartAvoidance.toggle()
-        autoShow.configure()
-        autoShow.avoidCurrentFocus()
-    }
-    @objc private func openAccess() { access() }
-    @objc private func size(_ item: NSMenuItem) {
-        keyboard.width = CGFloat(item.tag)
-        keyboard.show()
-        autoShow.avoidCurrentFocus()
-    }
-    @objc private func relativeSize(_ item: NSMenuItem) {
-        keyboard.screenWidthPercent = item.tag
-        keyboard.show()
-        autoShow.avoidCurrentFocus()
-    }
-    @objc private func opacity(_ item: NSMenuItem) { keyboard.opacity = CGFloat(item.tag) / 100 }
-    @objc private func resetPosition() { keyboard.show(centered: true) }
     @objc private func quit() { NSApp.terminate(nil) }
 }
 

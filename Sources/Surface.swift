@@ -40,6 +40,7 @@ final class KeyboardPanel: NSPanel {
 
 final class Surface: NSView {
     var dragHeight: CGFloat = 48
+    var dragLocked = false
     var onDragStart: (() -> Void)?
     var onHover: ((Bool) -> Void)?
     private var hoverArea: NSTrackingArea?
@@ -55,7 +56,7 @@ final class Surface: NSView {
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
-        guard convert(event.locationInWindow, from: nil).y <= dragHeight, let window else { return }
+        guard !dragLocked, convert(event.locationInWindow, from: nil).y <= dragHeight, let window else { return }
         onDragStart?()
         window.performDrag(with: event)
     }
@@ -65,6 +66,41 @@ final class Surface: NSView {
         shape.fill()
         NSColor.ink.withAlphaComponent(0.18).setStroke()
         shape.stroke()
+    }
+}
+
+// The keyboard over the arrow distinguishes this action from a download.
+enum BottomKeyboardIcon {
+    static let name = "a5.keyboard.bottom"
+    static let image = NSImage(size: NSSize(width: 24, height: 24), flipped: true) { rect in
+        draw(in: rect, color: .black)
+        return true
+    }
+
+    static func draw(in rect: CGRect, color: NSColor) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let t = NSAffineTransform()
+        t.translateX(by: rect.minX, yBy: rect.minY)
+        t.scale(by: rect.width / 24)
+        t.concat()
+        color.set()
+        let path = NSBezierPath(roundedRect: NSRect(x: 2, y: 1.5, width: 20, height: 10), xRadius: 2, yRadius: 2)
+        path.lineWidth = 1.6
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        path.move(to: NSPoint(x: 12, y: 14))
+        path.line(to: NSPoint(x: 12, y: 20))
+        path.move(to: NSPoint(x: 8.5, y: 16.5))
+        path.line(to: NSPoint(x: 12, y: 20))
+        path.line(to: NSPoint(x: 15.5, y: 16.5))
+        path.move(to: NSPoint(x: 4, y: 23))
+        path.line(to: NSPoint(x: 20, y: 23))
+        path.stroke()
+        for x in stride(from: 5, through: 19, by: 3.5) {
+            NSBezierPath(roundedRect: NSRect(x: x - 1, y: 4, width: 2, height: 1.8), xRadius: 0.4, yRadius: 0.4).fill()
+        }
+        NSBezierPath(roundedRect: NSRect(x: 6, y: 7.5, width: 12, height: 1.6), xRadius: 0.6, yRadius: 0.6).fill()
     }
 }
 
@@ -236,6 +272,12 @@ final class Tile: NSView {
                 text(hint, x: rect.midX, y: rect.height * 0.74,
                      pt: fitted(hint, max(12, size - 3)), color: lit ? foreground : .muted, weight: .medium)
             }
+            return
+        }
+        if icon == BottomKeyboardIcon.name {
+            let side = min(size * 1.5, rect.height - 4, rect.width - 4)
+            BottomKeyboardIcon.draw(in: CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2,
+                                               width: side, height: side), color: foreground)
             return
         }
         var center = rect.midX

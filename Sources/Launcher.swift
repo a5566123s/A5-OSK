@@ -173,6 +173,7 @@ final class LauncherPill: NSView {
     var onVoice: ((Tile) -> Void)?
     var toggle: (() -> Void)?
     var openMenu: ((NSView) -> Void)?
+    var openSettings: (() -> Void)?
     var onHover: ((Bool) -> Void)?
     var onDrag: ((CGPoint, Bool) -> Void)?
     var keyboardVisible = false {
@@ -181,8 +182,11 @@ final class LauncherPill: NSView {
             needsDisplay = true
         }
     }
-    private var start: CGPoint?
+    private static let holdDuration: TimeInterval = 0.5
+    private var start: (point: CGPoint, time: TimeInterval)?
     private var moved = false
+    private var holdTimer: Timer?
+    private var held = false { didSet { needsDisplay = true } }
 
     init(defaults: UserDefaults) {
         bar = VibeBar(defaults: defaults)
@@ -212,7 +216,7 @@ final class LauncherPill: NSView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .mouseEnteredAndExited, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        toolTip = "点按开合键盘 · 拖动调整位置 · 右键打开菜单"
+        toolTip = "点按开合键盘 · 长按打开设置 · 拖动调整位置 · 右键打开菜单"
     }
     required init?(coder: NSCoder) { fatalError() }
     // With scaled bounds AppKit can skip resizeSubviews during a window animation.
@@ -243,23 +247,44 @@ final class LauncherPill: NSView {
     override func rightMouseDown(with event: NSEvent) { openMenu?(self) }
     override func mouseDown(with event: NSEvent) {
         if event.modifierFlags.contains(.control) { openMenu?(self); return }
-        start = NSEvent.mouseLocation
+        start = (screenPoint(event), event.timestamp)
         moved = false
+        held = false
+        holdTimer?.invalidate()
+        let timer = Timer(timeInterval: Self.holdDuration, repeats: false) { [weak self] _ in
+            guard let self, self.start != nil, !self.moved, self.openSettings != nil else { return }
+            self.held = true
+        }
+        holdTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
         needsDisplay = true
     }
-    override func mouseDragged(with event: NSEvent) { track(finished: false) }
-    override func mouseUp(with event: NSEvent) { track(finished: true) }
+    override func mouseDragged(with event: NSEvent) { track(event, finished: false) }
+    override func mouseUp(with event: NSEvent) { track(event, finished: true) }
 
-    private func track(finished: Bool) {
+    private func screenPoint(_ event: NSEvent) -> CGPoint {
+        event.window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+    }
+
+    private func track(_ event: NSEvent, finished: Bool) {
         guard let start else { return }
-        let p = NSEvent.mouseLocation
-        let delta = CGPoint(x: p.x - start.x, y: p.y - start.y)
-        if hypot(delta.x, delta.y) >= 4 { moved = true }
+        let p = screenPoint(event)
+        let delta = CGPoint(x: p.x - start.point.x, y: p.y - start.point.y)
+        if !moved && hypot(delta.x, delta.y) >= 4 {
+            moved = true
+            holdTimer?.invalidate()
+            held = false
+        }
         if moved { onDrag?(delta, finished) }
         if finished {
             self.start = nil
-            needsDisplay = true
-            if !moved { toggle?() }
+            holdTimer?.invalidate()
+            let settings = openSettings != nil && event.timestamp - start.time >= Self.holdDuration
+            held = false
+            if !moved {
+                if settings { openSettings?() }
+                else { toggle?() }
+            }
         }
     }
 
@@ -272,9 +297,9 @@ final class LauncherPill: NSView {
         let offset: CGFloat = barVisible && barOnLeft ? bar.bounds.width : 0
         let keyboardWidth = bounds.width - accessoryWidth - (barVisible ? bar.bounds.width : 0)
         let expanded = keyboardWidth >= 125
-        let label = expanded ? (keyboardVisible ? "收起键盘" : "显示键盘") : "OSK"
+        let label = held ? "设置" : (expanded ? (keyboardVisible ? "收起键盘" : "显示键盘") : "OSK")
         let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .medium).applying(.init(paletteColors: [.white]))
-        let icon = NSImage(systemSymbolName: "keyboard", accessibilityDescription: nil)?.withSymbolConfiguration(config)
+        let icon = NSImage(systemSymbolName: held ? "gearshape" : "keyboard", accessibilityDescription: nil)?.withSymbolConfiguration(config)
         if let icon {
             icon.draw(at: NSPoint(x: offset + 13, y: (bounds.height - icon.size.height) / 2), from: .zero, operation: .sourceOver, fraction: 1)
         }

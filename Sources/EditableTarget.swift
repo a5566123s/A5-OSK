@@ -48,11 +48,30 @@ enum EditableTarget {
         let bounds: CGRect?
     }
 
-    static func focusedFrame(pid: pid_t) -> CGRect? {
+    // Manual opening has no click in the editor. For multiline controls ask
+    // for the insertion point's screen bounds, never the text of the range.
+    private static func insertionPoint(_ item: AXUIElement, in frame: CGRect) -> CGPoint? {
+        guard attribute(item, kAXRoleAttribute) as? String == "AXTextArea",
+              let range = attribute(item, kAXSelectedTextRangeAttribute),
+              CFGetTypeID(range) == AXValueGetTypeID() else { return nil }
+        var selection = CFRange()
+        guard AXValueGetValue(range as! AXValue, .cfRange, &selection), selection.length == 0 else { return nil }
+        var result: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(item, kAXBoundsForRangeParameterizedAttribute as CFString,
+                                                        range, &result) == .success,
+              let result, CFGetTypeID(result) == AXValueGetTypeID() else { return nil }
+        var caret = CGRect.zero
+        guard AXValueGetValue(result as! AXValue, .cgRect, &caret), caret.height > 0 else { return nil }
+        let center = CGPoint(x: caret.midX, y: caret.midY)
+        return frame.contains(center) ? center : nil
+    }
+
+    static func focused(pid: pid_t) -> (bounds: CGRect, caret: CGPoint?)? {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.16)
-        guard let focus = element(app, kAXFocusedUIElementAttribute), accepts(focus) else { return nil }
-        return rect(focus)
+        guard let focus = element(app, kAXFocusedUIElementAttribute), accepts(focus),
+              let frame = rect(focus) else { return nil }
+        return (frame, insertionPoint(focus, in: frame))
     }
 
     // Both the hit test and AX frames are in global Quartz coordinates, origin at top left.

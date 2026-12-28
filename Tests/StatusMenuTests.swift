@@ -15,12 +15,10 @@ struct StatusMenuTests {
     }
 
     private static func checkMenu(visible: Bool, toggleTitle: String, otherToggleTitle: String) {
-        let settings = NSMenu(title: "设置")
         var calls: [String] = []
-        settings.addItem(StatusMenu.lockScreenKeyboardSettings { calls.append("lockScreenKeyboardSettings") })
         let menu = StatusMenu.make(
             visible: visible,
-            settings: settings,
+            settings: { calls.append("settings") },
             toggle: { calls.append("toggle") },
             restart: { calls.append("restart") },
             quit: { calls.append("quit") }
@@ -28,10 +26,11 @@ struct StatusMenuTests {
 
         precondition(calls.isEmpty, "Building the menu should not invoke its actions")
         precondition(menu.item(withTitle: otherToggleTitle) == nil)
-        precondition(menu.item(withTitle: "设置")?.submenu === settings)
+        precondition(menu.item(withTitle: "设置")?.submenu == nil)
 
         for (title, expectedCall) in [
             (toggleTitle, "toggle"),
+            ("设置", "settings"),
             ("重新启动 A5 OSK", "restart"),
             ("退出 A5 OSK", "quit"),
         ] {
@@ -41,11 +40,5 @@ struct StatusMenuTests {
             menu.performActionForItem(at: index)
             precondition(calls == [expectedCall], "Unexpected callbacks for \(title): \(calls)")
         }
-
-        let lockScreenIndex = settings.indexOfItem(withTitle: "锁屏键盘设置…")
-        precondition(lockScreenIndex >= 0, "Missing lock screen keyboard settings item")
-        calls.removeAll()
-        settings.performActionForItem(at: lockScreenIndex)
-        precondition(calls == ["lockScreenKeyboardSettings"], "Unexpected lock screen keyboard settings callbacks")
     }
 }

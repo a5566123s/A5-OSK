@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 @main
@@ -36,6 +37,23 @@ struct PlacementTests {
         expect(Placement.avoiding(negativeTarget, preferred: panel(-75, -60), in: negativeArea), panel(-88, -60))
         expect(Placement.clamped(rect(5, 5, 100, 100), in: area), area)
 
+        // A full-width panel cannot clear a middle field by translation alone.
+        for desktop in [rect(49, 0, 1871, 1055), rect(-1280, -350, 1280, 720), rect(0, 0, 1024, 600)] {
+            let home = rect(desktop.minX + 8, desktop.minY + 18, desktop.width - 16, floor(desktop.height * 0.65))
+            for index in 1...19 {
+                let box = rect(desktop.midX - 130, desktop.minY + desktop.height * CGFloat(index) / 20 - 19, 260, 38)
+                let point = CGPoint(x: box.midX, y: box.midY)
+                for bounds in [box, desktop, nil] {
+                    let input = Placement.Input(bounds: bounds, click: point, in: desktop)!
+                    let plan = input.plan(preferred: home, in: desktop)
+                    var limited = home
+                    limited.size.height = plan.height
+                    let result = Placement.avoiding(plan.target, preferred: limited, in: desktop)
+                    precondition(desktop.contains(result) && !result.intersects(box))
+                    precondition(result.width == home.width && result.height <= home.height)
+                }
+            }
+        }
         let largeTarget = rect(30, 30, 40, 40)
         let largePanel = rect(8, 9, 80, 80)
         expect(Placement.avoiding(largeTarget, preferred: largePanel, in: area), rect(0, 0, 80, 80))
