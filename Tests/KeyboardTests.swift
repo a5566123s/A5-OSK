@@ -167,6 +167,7 @@ struct KeyboardTests {
         testTouchSettings()
         testPinyinBar()
         TextToolsTests.run()
+        VibeMacroTests.run()
         testInputAvoidance()
         testScreenWidthPercent()
         let panel = keyboard.panel
@@ -270,16 +271,23 @@ struct KeyboardTests {
         let vibeLibrary = ShortcutLibrary(defaults: defaults, scope: .vibe)
         let beforeVibe = vibeLibrary.ordered
         bar.onCustom = { [weak bar] in keyboard.chooseVibeKey { bar?.refresh(showing: $0) } }
+        launcher.showAtSavedPosition()
+        clickLauncher(pill.coding, in: launcher)
+        defer { launcher.orderOut(nil) }
         func startPicker() {
             let plus = bar.subviews.compactMap { $0 as? Tile }.first { $0.title == "＋" }!
-            plus.menu!.performActionForItem(at: 0)
+            clickLauncher(plus, in: launcher)
+            let picker = bar.picker!
+            picker.choose(picker.primary[.keys]!)
             precondition(keyboard.recording && panel.isVisible)
         }
         let naming = ShortcutNameEditor.shared
         naming.keyboard = keyboard
         keyboard.setRecording(true)
         let common = bar.subviews.compactMap { $0 as? Tile }.first { $0.title == "＋" }!
-        command(common, "终端中断")
+        clickLauncher(common, in: launcher)
+        let choices = bar.picker!
+        choices.choose(choices.groups[.keys]!.first { $0.title == "终端中断" }!)
         precondition(naming.isVisible && !keyboard.recording && vibeLibrary.ordered == beforeVibe)
         naming.cancelOperation(nil)
         startPicker()
@@ -946,9 +954,11 @@ private func testVibeEditing(_ panel: LauncherPanel, defaults: UserDefaults) {
         bar.subviews.compactMap { $0 as? Tile }.first { $0.title == title }!
     }
     func choose(_ prefix: String) {
-        let menu = find("＋").menu!
-        let index = menu.items.firstIndex { $0.title.hasPrefix(prefix) }!
-        menu.performActionForItem(at: index)
+        clickLauncher(find("＋"), in: panel)
+        let picker = bar.picker!
+        let options = picker.groups.values.flatMap { $0 } + Array(picker.primary.values)
+        picker.choose(options.first { $0.title == prefix }!)
+        precondition(bar.picker == nil && !picker.isVisible)
     }
     func drag(_ button: Tile, to target: Tile, cancel: Bool = false) {
         let from = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)

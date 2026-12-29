@@ -76,6 +76,11 @@ final class LauncherPanel: NSPanel {
         pill.onDrag = { [weak self] delta, end in self?.drag(delta, finished: end) }
     }
 
+    override func orderOut(_ sender: Any?) {
+        pill.bar.picker?.dismiss()
+        super.orderOut(sender)
+    }
+
     func showAtSavedPosition() {
         let id = defaults.string(forKey: "launcherDisplay")
         guard let screen = NSScreen.screens.first(where: { PanelPositions.identifier($0) == id }) ?? NSScreen.main else { return }
@@ -91,6 +96,7 @@ final class LauncherPanel: NSPanel {
 
     private func resize(expanded: Bool, screen current: NSScreen? = nil, immediate: Bool = false) {
         guard dragOrigin == nil, let area = (current ?? screen ?? NSScreen.main)?.visibleFrame else { return }
+        pill.bar.picker?.dismiss()
         isExpanded = expanded && !pill.barVisible
         // On narrow remote desktops reserve enough room for a paged Vibe strip.
         let minWidth = compactWidth(at: 1) + (pill.barVisible ? VibeBar.minimumWidth : 0)

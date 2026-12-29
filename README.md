@@ -6,7 +6,7 @@
 
 **A5 OSK is a floating on-screen keyboard for macOS 14 and later.** Click to type without leaving your current app. The keyboard can appear when you focus a text field without a physical keyboard connected. The interface is in Simplified Chinese.
 
-[下载 1.15.0 通用 DMG](https://github.com/a5566123s/A5-OSK/releases/download/v1.15.0/A5-OSK-1.15.0-universal.dmg) · [Homebrew](#homebrew) · [更新说明 / Release notes](https://github.com/a5566123s/A5-OSK/releases/tag/v1.15.0)
+[下载 1.15.1 通用 DMG](https://github.com/a5566123s/A5-OSK/releases/download/v1.15.1/A5-OSK-1.15.1-universal.dmg) · [Homebrew](#homebrew) · [更新说明 / Release notes](https://github.com/a5566123s/A5-OSK/releases/tag/v1.15.1)
 
 ![A5 OSK with a named Ctrl+C shortcut](docs/images/keyboard.png)
 
@@ -14,7 +14,21 @@
 
 ![Vibe Coding toolbar with custom shortcut labels](docs/images/vibe.png)
 
-## 1.15.0 新功能 / What's new in 1.15.0
+## 1.15.1 亮点 / What's new in 1.15.1
+
+- 点悬浮球的 `</>`，再点「＋ → 文本宏」，选择已有的宏或新建一个。以后点快捷栏上的宏名即可输入正文，无需展开主键盘。
+- 新的毛玻璃面板支持大按钮点选和翻页。宏和快捷键可混合拖动排序，从快捷栏移除宏后，主键盘中的原宏会保留。
+- 修复了 Codex 等编辑器中点按宏后没有插入文字的问题。「剪贴板」会记住上次打开的标签页，重启后也能恢复。
+
+- On the floating launcher, click `</>` → **＋** to open a rounded, frosted-glass panel with large buttons. Add an existing text macro or create one directly from the panel.
+- Arrange macros alongside shortcuts. The toolbar shares macros with the main keyboard’s **剪贴板 → 文本宏** tab. Removing a macro from the toolbar keeps the original.
+- Text macro insertion in Codex is fixed, and the clipboard panel remembers its last active tab.
+
+<img src="docs/images/vibe-picker.png" alt="Vibe Coding 快捷栏的触控面板 / Touch controls for the Vibe Coding toolbar" width="532">
+
+**从 1.15.0 正式版升级**　打开「设置 → 关于与更新」，检查并安装更新。 On the 1.15.0 release build, open **设置 → 关于与更新** (Settings → About & Updates) to check for and install the update.
+
+## 1.15.0 新增功能 / Features introduced in 1.15.0
 
 **从 1.14.0 或更早版本升级**　先退出 A5 OSK。DMG 用户请下载新版并替换原应用，Homebrew 用户请运行 `brew update && brew upgrade a5566123s/tap/a5-osk`，再执行 `a5-osk`。从 1.15.0 起，正式版可在「设置 → 关于与更新」检查并安装后续更新。
 
@@ -149,9 +163,13 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 
 初始默认的七个快捷键从左到右依次为 Esc、Tab、↑、↓、粘贴（⌘V）、Shift+Enter、Enter。单击一次就向当前应用发送一次对应按键。各应用对换行或发送的处理可能不同。粘贴仅发送 ⌘V，不读取剪贴板内容。
 
-点击「＋」可从常用按键菜单选键并命名，也可直接恢复已删除的默认键。选「自定义按键…」后，在屏幕键盘上直接点一个主键，或先点修饰键再点主键。点完主键即可填写显示名称并保存，留空保存则使用默认名称。选键时不会发送按键，点「取消」或关闭窗口都不会添加。已有组合可直接改名，保存后不会重复添加。
+点「＋」打开大按钮面板，在「常用按键」「文本宏」「恢复预设」之间点按切换。项目较多时点左右箭头翻页。再点一次「＋」、点右上角的关闭按钮或点面板外即可收起。
 
-直接拖动按键可排序，右键点击可删除。按键过多时可用箭头翻页，也可把按键拖到翻页箭头上跨页调整。列表清空后仍保留「＋」。快捷栏设置（含显示名称）与主键盘分开保存。
+在「常用按键」点选按键即可命名。「恢复预设」可以单独或一次恢复全部已删除的默认键。选「自定义按键」后，在屏幕键盘上直接点一个主键，或先点修饰键再点主键。点完主键即可填写显示名称并保存，留空保存则使用默认名称。选键时不会发送按键，点「取消」或关闭窗口都不会添加。已有组合可直接改名，保存后不会重复添加。
+
+点「＋ → 文本宏」选择已有的宏，或点「新建文本宏」，保存后会自动加入快捷栏。打勾的宏已经添加，点它可定位到对应的快捷栏页面。在输入框里放好光标，点宏名称即可插入正文，无需打开主键盘。它不会改写剪贴板或额外发送回车。右键选「编辑文本宏…」可修改名称和正文，主键盘的「剪贴板 → 文本宏」也会同步更新。选「从快捷栏移除」会保留原宏。
+
+快捷键和文本宏可以混合拖动排序。按键过多时可用箭头翻页，也可把按键拖到翻页箭头上跨页调整。右键点快捷键可删除，列表清空后仍保留「＋」。快捷键设置（含显示名称）与主键盘分开保存。
 
 右键点快捷键，选「重命名…」可编辑显示名称，预设也能改名。例如，Ctrl+C（⌃C）可显示为「中断」，原触发组合保持不变。右键选「恢复默认名称」，或将名称留空后保存，即可复原。
 
@@ -181,7 +199,7 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 - **空格键触控板**　按住空格键向四个方向滑动移动光标。先点 ⇧ 再滑动可以选择文字。轻点仍输入空格或确认候选词。
 - **长按符号**　长按数字、标点或字母约 0.4 秒，滑到符号上松开，也可在原键松手后再点选。点外部取消。手势可在「设置 → 入口与按键」分别关闭。
 - **横向分体**　在「设置 → 大小」选择小、中或大间距。两边各有一个空格键，都支持滑动。选择「连体」恢复。
-- **文本宏**　点顶部「剪贴板」（各尺寸均显示文字和剪贴板列表图标），面板有「文本宏」和「剪贴板」两个标签页，默认打开「文本宏」。选「新建」，填写名称和多行纯文本并保存。点名称插入，点铅笔编辑或删除。文本宏只保存在本机偏好设置中，请勿存放密码。
+- **文本宏**　点顶部「剪贴板」，首次打开显示「文本宏」。之后会记住上次选择的「文本宏」或「剪贴板」标签页，重启后也会恢复。在「文本宏」页点「新建」，填写名称和多行纯文本并保存。点名称插入，点铅笔编辑或删除。文本宏只保存在本机偏好设置中，请勿存放密码。
 - **剪贴板历史**　点顶部「剪贴板」，在「剪贴板」标签页中开启历史记录，也可在「设置 → 锁屏与权限」开启。默认关闭。开启后即使键盘隐藏也会定期检查新复制的内容，最多在内存保留 20 条去重的纯文本。单条文本和宏均限 16 KB。跳过标记为保密或临时的内容，未标记的敏感文本仍可能被记录。支持单条删除和清空，关闭功能或退出应用即清空。
 
 请先点目标输入框再选文本。插入符号、宏或历史条目不会覆盖系统剪贴板。安全输入、可识别的密码框及部分未提供辅助功能的编辑器不支持这些操作。请先完成正在进行的拼音组词。

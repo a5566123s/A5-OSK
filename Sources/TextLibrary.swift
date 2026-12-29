@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import Combine
 
 struct TextMacro: Codable, Equatable, Identifiable {
     let id: UUID
@@ -26,6 +27,7 @@ final class TextLibrary {
     private(set) var macros: [TextMacro]
     private(set) var history = [String]()
     var onChange: (() -> Void)?
+    let macrosChanged = PassthroughSubject<Void, Never>()
 
     init(defaults: UserDefaults, pasteboard: @escaping () -> NSPasteboard = { .general }) {
         self.defaults = defaults
@@ -52,7 +54,14 @@ final class TextLibrary {
 
     private func persist() {
         if let data = try? JSONEncoder().encode(macros) { defaults.set(data, forKey: "textMacros") }
+        macrosChanged.send()
         onChange?()
+    }
+
+    // Selecting the clipboard tab never opts the user into recording history.
+    var clipboardTabSelected: Bool {
+        get { defaults.bool(forKey: "textShelfClipboardTabSelected") }
+        set { defaults.set(newValue, forKey: "textShelfClipboardTabSelected") }
     }
 
     var historyEnabled: Bool {
@@ -115,6 +124,21 @@ final class TextLibrary {
 
 // Insert plain text without replacing the system clipboard or synthesizing Return.
 enum TextInsertion {
+    // Chromium can acknowledge AXSelectedText without changing a rich editor
+    // (e.g. Codex's ProseMirror). Choose one path before writing to avoid duplicates.
+    static func prefersUnicode(role: String, chromium: Bool) -> Bool {
+        chromium && ["AXTextArea", "AXTextField", "AXSearchField"].contains(role)
+    }
+
+    private static func prefersUnicode(_ target: AXUIElement) -> Bool {
+        var node: CFTypeRef?
+        var role: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(target, "ChromeAXNodeId" as CFString, &node) == .success,
+              AXUIElementCopyAttributeValue(target, kAXRoleAttribute as CFString, &role) == .success,
+              let role = role as? String else { return false }
+        return prefersUnicode(role: role, chromium: node != nil)
+    }
+
     static func insert(_ text: String) -> Bool {
         guard !text.isEmpty, !IsSecureEventInputEnabled(), LockSession.locked == false else { return false }
         if let window = NSApp.keyWindow {
@@ -128,13 +152,14 @@ enum TextInsertion {
               pid == NSWorkspace.shared.frontmostApplication?.processIdentifier else { return false }
         let attribute = kAXSelectedTextAttribute as CFString
         var writable: DarwinBoolean = false
-        if AXUIElementIsAttributeSettable(target, attribute, &writable) == .success, writable.boolValue {
+        if !prefersUnicode(target),
+           AXUIElementIsAttributeSettable(target, attribute, &writable) == .success, writable.boolValue {
             let result = AXUIElementSetAttributeValue(target, attribute, text as CFString)
             if result == .success { return true }
             // On timeout the app may already have accepted the edit.
             if result == .cannotComplete { return false }
         }
-        // Some apps expose a focused editor but no writable AX selection.
+        // Recheck focus before sending Unicode to the foreground application.
         guard let current = PinyinReader.editor(pid), CFEqual(target, current),
               pid == NSWorkspace.shared.frontmostApplication?.processIdentifier,
               !IsSecureEventInputEnabled() else { return false }

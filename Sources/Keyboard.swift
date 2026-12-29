@@ -569,6 +569,21 @@ final class Keyboard {
         return onInsert(text)
     }
 
+    func insertVibeMacro(_ id: UUID) {
+        guard !recording, let item = textLibrary.macros.first(where: { $0.id == id }) else { return }
+        state.clear()
+        if panel.isVisible { paint() }
+        if !onInsert(item.text) {
+            if !sender.permitted { onAccess?() }
+            else { NSSound.beep() }
+        }
+    }
+
+    func editVibeMacro(_ item: TextMacro?, onSave: @escaping (UUID) -> Void) {
+        guard !recording else { return }
+        macroEditor.edit(item, keyboard: self, onSave: onSave)
+    }
+
     func openShelf() {
         guard panel.isVisible, !recording, shelf == nil, symbols == nil else { return }
         let view = TextShelf(frame: panel.surface.bounds, library: textLibrary)

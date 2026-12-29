@@ -7,7 +7,6 @@ final class TextShelf: NSView {
     var onClose: (() -> Void)?
     var onEdit: ((TextMacro?) -> Void)?
     var onInsert: ((String) -> Bool)?
-    private var clips = false
     private var page = 0
     private var confirming = false
     private var error = false
@@ -26,7 +25,7 @@ final class TextShelf: NSView {
     }
 
     private func select(_ history: Bool) {
-        clips = history
+        library.clipboardTabSelected = history
         page = 0
         confirming = false
         error = false
@@ -54,6 +53,7 @@ final class TextShelf: NSView {
 
     func refresh() {
         subviews = []
+        let clips = library.clipboardTabSelected
         let w = bounds.width, h = bounds.height
         let pad: CGFloat = 10, gap: CGFloat = 6
         let bar = min(58, max(38, floor(h * 0.17)))

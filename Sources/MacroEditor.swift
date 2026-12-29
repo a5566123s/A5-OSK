@@ -7,6 +7,7 @@ final class MacroEditor: NSPanel, NSWindowDelegate {
     private let note = NSTextField(labelWithString: "")
     private let remove = NSButton()
     private var editing: UUID?
+    private var onSave: ((UUID) -> Void)?
     private weak var library: TextLibrary?
     private var confirming = false
     override var canBecomeKey: Bool { true }
@@ -61,8 +62,9 @@ final class MacroEditor: NSPanel, NSWindowDelegate {
         saveButton.contentTintColor = .controlAccentColor
     }
 
-    func edit(_ item: TextMacro?, keyboard: Keyboard) {
+    func edit(_ item: TextMacro?, keyboard: Keyboard, onSave: ((UUID) -> Void)? = nil) {
         if isVisible { makeKeyAndOrderFront(nil); return }
+        self.onSave = onSave
         library = keyboard.textLibrary
         editing = item?.id
         title = item == nil ? "新建文本宏" : "编辑文本宏"
@@ -73,11 +75,13 @@ final class MacroEditor: NSPanel, NSWindowDelegate {
         confirming = false
         remove.isHidden = item == nil
         remove.title = "删除"
-        if let area = keyboard.panel.screen?.visibleFrame {
+        let screen = keyboard.panel.isVisible ? keyboard.panel.screen :
+            NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
+        if let area = (screen ?? NSScreen.main)?.visibleFrame {
             let preferred = NSRect(x: area.midX - frame.width / 2, y: area.midY - frame.height / 2,
                                    width: frame.width, height: frame.height)
-            setFrame(Placement.clamped(Placement.avoiding(keyboard.frame, preferred: preferred, in: area),
-                                       in: area), display: false)
+            let target = keyboard.panel.isVisible ? Placement.avoiding(keyboard.frame, preferred: preferred, in: area) : preferred
+            setFrame(Placement.clamped(target, in: area), display: false)
         }
         makeKeyAndOrderFront(nil)
         makeFirstResponder(nameField)
@@ -92,7 +96,9 @@ final class MacroEditor: NSPanel, NSWindowDelegate {
             return
         }
         library?.save(item)
+        let saved = onSave
         close()
+        saved?(item.id)
     }
 
     @objc private func deleteMacro() {
@@ -108,6 +114,7 @@ final class MacroEditor: NSPanel, NSWindowDelegate {
         nameField.stringValue = ""
         bodyField.string = ""
         editing = nil
+        onSave = nil
         library = nil
     }
 }

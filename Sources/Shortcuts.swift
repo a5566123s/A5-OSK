@@ -54,7 +54,7 @@ struct ShortcutLibrary {
     var scope: Scope = .keyboard
     private var storageKey: String { scope == .vibe ? "vibeKeyOrder" : "shortcutOrder" }
     private var presets: [(String, Shortcut)] {
-        scope == .vibe ? VibeBar.keys.map { ($0.label, $0.shortcut) } : Shortcut.presets
+        scope == .vibe ? VibeBar.keys.compactMap { key in key.item.shortcut.map { (key.label, $0) } } : Shortcut.presets
     }
     private func accepts(_ item: Shortcut) -> Bool { scope == .vibe ? item.validKey : item.valid }
 
@@ -87,7 +87,8 @@ struct ShortcutLibrary {
 
     func add(_ item: Shortcut) {
         guard accepts(item), !ordered.contains(item) else { return }
-        ordered.insert(item, at: 0)
+        if scope == .vibe { vibeItems.insert(.key(item), at: 0) }
+        else { ordered.insert(item, at: 0) }
     }
 
     // Names follow the binding across reorders without affecting Shortcut equality.
@@ -134,7 +135,8 @@ struct ShortcutLibrary {
 
     func remove(_ item: Shortcut) {
         if name(item) != nil { rename(item, to: "") }
-        ordered.removeAll { $0 == item }
+        if scope == .vibe { vibeItems.removeAll { $0 == .key(item) } }
+        else { ordered.removeAll { $0 == item } }
     }
 
     func move(_ item: Shortcut, to index: Int) {
@@ -159,6 +161,40 @@ struct ShortcutLibrary {
     var buttons: [Button] {
         ordered.map { item in
             Button(label: name(item) ?? defaultName(item), shortcut: item)
+        }
+    }
+}
+
+enum VibeItem: Hashable {
+    case key(Shortcut)
+    case macro(UUID)
+
+    var shortcut: Shortcut? {
+        if case .key(let shortcut) = self { return shortcut }
+        return nil
+    }
+}
+
+extension ShortcutLibrary {
+    // Keep the existing shortcut order compatible with earlier versions.
+    // Only the macro IDs and their positions in the mixed row are additional.
+    var vibeItems: [VibeItem] {
+        get {
+            var result = ordered.map(VibeItem.key)
+            let slots = defaults.dictionary(forKey: "vibeMacroSlots") as? [String: Int] ?? [:]
+            for (raw, index) in slots.sorted(by: { $0.value < $1.value }) {
+                guard let id = UUID(uuidString: raw), index >= 0 else { continue }
+                result.insert(.macro(id), at: min(index, result.count))
+            }
+            return result
+        }
+        nonmutating set {
+            ordered = newValue.compactMap(\.shortcut)
+            var slots = [String: Int]()
+            for (index, item) in newValue.enumerated() {
+                if case .macro(let id) = item { slots[id.uuidString] = index }
+            }
+            defaults.set(slots, forKey: "vibeMacroSlots")
         }
     }
 }
