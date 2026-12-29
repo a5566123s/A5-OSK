@@ -40,6 +40,7 @@ final class KeyboardPanel: NSPanel {
 
 final class Surface: NSView {
     var dragHeight: CGFloat = 48
+    var splitCutout: NSRect?
     var dragLocked = false
     var onDragStart: (() -> Void)?
     var onHover: ((Bool) -> Void)?
@@ -62,6 +63,11 @@ final class Surface: NSView {
     }
     override func draw(_ dirtyRect: NSRect) {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 18, yRadius: 18)
+        bounds.fill(using: .clear)
+        if let splitCutout {
+            shape.append(NSBezierPath(roundedRect: splitCutout, xRadius: 15, yRadius: 15))
+            shape.windingRule = .evenOdd
+        }
         NSColor.tray.setFill()
         shape.fill()
         NSColor.ink.withAlphaComponent(0.18).setStroke()
@@ -111,6 +117,7 @@ final class Tile: NSView {
     var title = "" { didSet { needsDisplay = true } }
     var hint = "" { didSet { needsDisplay = true } }
     var icon = "" { didSet { needsDisplay = true } }
+    var showsBadge = false { didSet { needsDisplay = true } }
     var isReturnKey = false
     var hardwareDown = false { didSet { needsDisplay = true } }
     var selected = false { didSet { needsDisplay = true } }
@@ -118,6 +125,14 @@ final class Tile: NSView {
     var action: (() -> Void)?
     var repeatAction: (() -> Void)?
     var onReorder: ((_ center: NSPoint, _ finished: Bool) -> Void)?
+    var onCursorMove: (([UInt16], Bool) -> Void)?
+    var onHold: (() -> SymbolPicker?)?
+    private weak var picker: SymbolPicker?
+    private var trackpad: SpaceTrackpad?
+    private var target: pid_t?
+    var onSwipe: ((PinyinDirection) -> Void)?
+    var onScroll: ((NSEvent) -> Void)?
+    private var swipeState = PinyinSwipe()
     private var pressPoint: NSPoint?
     private var reordering = false
     private var hovered = false { didSet { needsDisplay = true } }
@@ -144,8 +159,23 @@ final class Tile: NSView {
             return
         }
         pressed = true
+        swipeState = PinyinSwipe()
         reordering = false
         pressPoint = superview?.convert(event.locationInWindow, from: nil)
+        if onCursorMove != nil || onHold != nil {
+            target = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            if onCursorMove != nil, let pressPoint { trackpad = SpaceTrackpad(origin: pressPoint) }
+            if let onHold {
+                timer?.invalidate()
+                let clock = Timer(timeInterval: 0.42, repeats: false) { [weak self] _ in
+                    guard let self, self.pressed, self.window?.isVisible == true,
+                          self.target == NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+                    self.picker = onHold()
+                }
+                RunLoop.main.add(clock, forMode: .common)
+                timer = clock
+            }
+        }
         guard repeatAction != nil else { return }
         action?()
         guard window != nil else { return }
@@ -160,14 +190,51 @@ final class Tile: NSView {
         timer = clock
     }
     private func drag(_ event: NSEvent, finished: Bool) -> Bool {
-        guard let onReorder, let pressPoint, let superview else { return false }
+        guard let pressPoint, let superview else { return false }
         let here = superview.convert(event.locationInWindow, from: nil)
         let dx = here.x - pressPoint.x, dy = here.y - pressPoint.y
-        guard reordering || hypot(dx, dy) >= 5 else { return false }
+        if onCursorMove != nil || onHold != nil {
+            guard target == NSWorkspace.shared.frontmostApplication?.processIdentifier else {
+                pressed = false
+                timer?.invalidate()
+                picker?.onDismiss?()
+                if trackpad?.dragged == true { onCursorMove?([], true) }
+                target = nil
+                return true
+            }
+            if let picker {
+                picker.track(here, finished: finished, overKey: frame.contains(here))
+                pressed = false
+                return true
+            }
+            if hypot(dx, dy) >= 8 { timer?.invalidate() }
+            if let codes = trackpad?.move(to: here), trackpad?.dragged == true {
+                pressed = !finished
+                onCursorMove?(codes, finished)
+                return true
+            }
+        }
+        if let onSwipe {
+            let direction = swipeState.update(dx: dx, dy: dy)
+            if swipeState.moved { pressed = false }
+            if let direction { onSwipe(direction) }
+            return swipeState.moved
+        }
+        guard let onReorder, reordering || hypot(dx, dy) >= 5 else { return false }
         reordering = !finished
         pressed = false
         onReorder(NSPoint(x: frame.midX + dx, y: frame.midY + dy), finished)
         return true
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if let onScroll { onScroll(event) }
+        else { super.scrollWheel(with: event) }
+    }
+
+    override func swipe(with event: NSEvent) {
+        guard let onSwipe, event.deltaX != 0 else { super.swipe(with: event); return }
+        onSwipe(event.deltaX > 0 ? .next : .previous)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -176,14 +243,14 @@ final class Tile: NSView {
     }
     override func mouseUp(with event: NSEvent) {
         timer?.invalidate()
-        defer { pressPoint = nil }
+        defer { pressPoint = nil; trackpad = nil; picker = nil; target = nil; pressed = false }
         if drag(event, finished: true) { return }
         let fire = repeatAction == nil && pressed && bounds.contains(convert(event.locationInWindow, from: nil))
         pressed = false
         if fire { action?() }
     }
     override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow == nil { timer?.invalidate() }
+        if newWindow == nil { timer?.invalidate(); pressed = false; pressPoint = nil }
         super.viewWillMove(toWindow: newWindow)
     }
     override func accessibilityPerformPress() -> Bool { action?(); return true }
@@ -286,9 +353,19 @@ final class Tile: NSView {
                 .applying(.init(paletteColors: [foreground]))
             let image = symbol.withSymbolConfiguration(config) ?? symbol
             let titleWidth = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .medium)]).width
-            let gap: CGFloat = title.isEmpty ? 0 : 6
+            let gap: CGFloat = title.isEmpty ? 0 : min(6, max(1, rect.width - image.size.width - titleWidth - 2))
             let origin = NSPoint(x: (rect.width - image.size.width - gap - titleWidth) / 2, y: rect.midY - image.size.height / 2)
             image.draw(in: NSRect(origin: origin, size: image.size), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            if showsBadge {
+                let radius = size * 0.25
+                let dot = NSBezierPath(ovalIn: NSRect(x: rect.midX + size * 0.38, y: rect.midY - size * 0.82,
+                                                     width: radius * 2, height: radius * 2))
+                NSColor.tray.setStroke()
+                dot.lineWidth = radius * 0.65
+                dot.stroke()
+                NSColor.systemRed.setFill()
+                dot.fill()
+            }
             center += (image.size.width + gap) / 2
         }
         if !hint.isEmpty {

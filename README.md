@@ -6,13 +6,34 @@
 
 **A5 OSK is a floating on-screen keyboard for macOS 14 and later.** Click to type without leaving your current app. The keyboard can appear when you focus a text field without a physical keyboard connected. The interface is in Simplified Chinese.
 
+[下载 1.15.0 通用 DMG](https://github.com/a5566123s/A5-OSK/releases/download/v1.15.0/A5-OSK-1.15.0-universal.dmg) · [Homebrew](#homebrew) · [更新说明 / Release notes](https://github.com/a5566123s/A5-OSK/releases/tag/v1.15.0)
+
 ![A5 OSK with a named Ctrl+C shortcut](docs/images/keyboard.png)
 
 点悬浮球的 `</>` 展开 Vibe Coding 快捷栏。下图中的「中断」是用户给 Ctrl+C 起的名字。麦克风按钮可选，需要另行安装和配置豆包输入法。
 
 ![Vibe Coding toolbar with custom shortcut labels](docs/images/vibe.png)
 
-## 1.14.0 · 触控设置与键盘定位 / Touch controls and positioning
+## 1.15.0 新功能 / What's new in 1.15.0
+
+**从 1.14.0 或更早版本升级**　先退出 A5 OSK。DMG 用户请下载新版并替换原应用，Homebrew 用户请运行 `brew update && brew upgrade a5566123s/tap/a5-osk`，再执行 `a5-osk`。从 1.15.0 起，正式版可在「设置 → 关于与更新」检查并安装后续更新。
+
+| 功能 | 怎么用 |
+| --- | --- |
+| 拼音候选 | 使用豆包拼音或 macOS 自带简体拼音，在键盘顶部点选候选词，左右滑动或点箭头翻页 |
+| 空格键触控板 | 按住空格滑动移动光标，先点 Shift 再滑动可选中文字 |
+| 长按符号 | 长按数字、标点或字母，滑到符号上松手，或松手后点选 |
+| 横向分体 | 在「设置 → 大小」选择分体间距，左右两边的空格键都可滑动 |
+| 文本宏与剪贴板历史 | 点顶部「剪贴板」保存和插入常用文本。历史记录默认关闭，开启后最多在内存保留 20 条 |
+| 悬浮球开关 | 右键点菜单栏键盘图标，单独隐藏或显示悬浮球 |
+
+![横向分体键盘与拼音候选栏，候选词为示例 / Split keyboard with sample Pinyin candidates](docs/images/split-pinyin.png)
+
+**Upgrading from 1.14.0 or earlier**　Quit A5 OSK, then replace the app from the DMG or run `brew update && brew upgrade a5566123s/tap/a5-osk` and start it with `a5-osk`. Starting with 1.15.0, release builds can check for and install future updates from **设置 → 关于与更新**.
+
+Tap or swipe through Doubao and macOS Simplified Pinyin candidates. Slide on either spacebar to move the cursor, tap Shift first to select text, or hold a key for symbols. Choose a split layout in **设置 → 大小**. Open **剪贴板** for saved text macros and optional in-memory clipboard history. Right-click the menu bar icon to toggle the launcher independently.
+
+## 触控设置与键盘定位 / Touch controls and positioning
 
 用平板远程操作 Mac 时，**长按悬浮球的 OSK 区域约半秒**，看到「设置」后松手。也可以点键盘顶部的齿轮，或右键点菜单栏图标，选择「设置」。独立窗口里的选项即时生效，点「完成」关闭。
 
@@ -23,17 +44,18 @@
 Hold **OSK** on the floating launcher for half a second and release to open Settings, or click the gear on the keyboard. Pin the keyboard to prevent accidental dragging. The adjacent keyboard-and-arrow button returns it to the bottom center. If a text field would still be covered after moving the keyboard, A5 OSK temporarily reduces its height while preserving its width.
 
 <details>
-<summary>查看设置窗口和五个页面的功能 / Settings preview and guide</summary>
+<summary>查看设置窗口和各页面的功能 / Settings preview and guide</summary>
 
 ![A5 OSK 设置窗口，展示全宽键盘和悬浮球缩放选项](docs/images/settings.png)
 
 | 页面 | 可以调整的选项 |
 | --- | --- |
-| 大小 | 五档固定大小、屏宽 80%、全宽、悬浮球缩放 |
+| 大小 | 五档固定大小、屏宽 80%、全宽、横向分体、悬浮球缩放 |
 | 自动弹出 | 点按输入框时的弹出条件、哪些设备算实体键盘 |
 | 显示与位置 | 不透明度、自动半透明、智能避让、固定位置、归位 |
-| 入口与按键 | 菜单栏、悬浮球、语音与 Vibe Coding 按钮、实体按键高亮、恢复已删除的预设 |
-| 锁屏与权限 | 锁屏键盘联动、登录窗口键盘设置、辅助功能权限 |
+| 入口与按键 | 菜单栏、悬浮球、语音与 Vibe Coding 按钮、空格键触控板、长按符号、文本宏、拼音候选、实体按键高亮、恢复已删除的预设 |
+| 锁屏与权限 | 剪贴板历史、锁屏键盘联动、登录窗口键盘设置、辅助功能权限 |
+| 关于与更新 | 版本和安装来源、检查更新、更新日志、项目与反馈入口 |
 
 </details>
 
@@ -63,6 +85,18 @@ DMG 与 Homebrew 默认使用同一份固定自签名应用，用户无需创建
 If you already enabled local signing in 1.11.1, keep using `a5-osk` after upgrades. The launcher will reuse the original local key. To switch back to the release identity, quit the app and run `a5-osk --disable-signing`. A new grant may be required.
 
 如果在 1.11.1 中启用了 `a5-osk --enable-signing`，升级后继续通过 `a5-osk` 启动即可复用原钥匙串身份。执行 `a5-osk --disable-signing` 可改用发布签名，可能需要重新授权。关闭或卸载后保留本机密钥和副本。退出应用后可将 `~/Library/Application Support/A5 OSK/Homebrew` 移到废纸篓，删除该副本。
+
+### 检查更新 / Check for updates
+
+在「设置 → 关于与更新」点「检查更新」，可查看 GitHub 上的最新正式版和更新日志。公开发布的 DMG 和 Homebrew 版默认每天检查一次，本机开发版默认关闭。应用通过 [最新正式版链接](https://github.com/a5566123s/A5-OSK/releases/latest) 判断版本，按需读取发布订阅和校验文件，不使用 GitHub REST API。更新日志读取失败时仍可检查版本。检查结果保存在本机，不上传输入内容。
+
+有新版本时，键盘齿轮和「关于与更新」标签会出现红点。点「跳过此版本」只关闭这一版的提醒，需要时点「恢复提醒」。自动检查只做提醒。点「立即更新」才会安装，更新期间可以继续使用键盘，新版启动后旧版退出。
+
+- **Homebrew**　后台执行 `brew update` 和 `brew upgrade a5566123s/tap/a5-osk`，验证安装版本和签名，再启动新版。支持 Apple 芯片和 Intel Mac 上的标准安装路径。仍可点「复制升级命令」，退出旧版后在终端执行，再运行 `a5-osk`。
+- **DMG**　从可写位置运行时，下载并验证磁盘映像和应用的固定发布签名，检查版本后整体替换。若系统报告启动失败，会尝试恢复旧版。从只读映像运行或没有写入权限时，请用「下载 DMG」手动安装。
+- **本机开发版**　只提供发布页链接，保留本机开发环境。
+
+Open **设置 → 关于与更新** to check the latest GitHub release. The app uses public release links, the Atom feed and release checksums without calling the GitHub REST API. Release builds check daily by default. Local development builds default to manual checks. Choose **立即更新** to upgrade the Homebrew formula or install the verified DMG in a writable location. The old instance exits after the new one launches. Manual updates remain available.
 
 ### Lock screen / 锁屏键盘
 
@@ -103,7 +137,7 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 
 ## 菜单栏
 
-在屏幕右上方找到键盘图标，指向它会显示 A5 OSK。左键点一次显示键盘，再点一次收起。右键（或按住 Control 点按）可选择显示或隐藏键盘、设置、重新启动 A5 OSK、退出 A5 OSK。按住 ⌘ 拖动图标，可以调整它在菜单栏里的位置。
+在屏幕右上方找到键盘图标，指向它会显示 A5 OSK。左键点一次显示键盘，再点一次收起。右键（或按住 Control 点按）可分别切换键盘和悬浮球的显示状态，也能打开设置、重新启动或退出 A5 OSK。选「隐藏悬浮球」后，再次右键点菜单栏图标，选「显示悬浮球」即可恢复。按住 ⌘ 拖动图标，可以调整它在菜单栏里的位置。
 
 在「设置 → 入口与按键」中可分别切换「加宽菜单栏按钮」和「显示悬浮球」。两项默认开启。关闭加宽后，菜单栏只保留键盘图标。
 
@@ -142,6 +176,16 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 - 「智能避让输入框」默认开启。点按输入框时，键盘会先尝试移开。空间不足时会临时降低键盘高度，保留宽度。大编辑区优先让出点按位置。手动呼出时，如果应用提供光标位置，键盘也会尽量避开光标。切换到不受遮挡的输入框后，键盘会恢复原来的大小和记忆位置。
 - 「鼠标离开后自动半透明」默认开启。鼠标移出约一秒后，不透明度降至 48%，移回后恢复手动选择的数值。在「设置 → 显示与位置」中可以分别关闭避让和自动半透明。
 
+## 触控输入与文本工具
+
+- **空格键触控板**　按住空格键向四个方向滑动移动光标。先点 ⇧ 再滑动可以选择文字。轻点仍输入空格或确认候选词。
+- **长按符号**　长按数字、标点或字母约 0.4 秒，滑到符号上松开，也可在原键松手后再点选。点外部取消。手势可在「设置 → 入口与按键」分别关闭。
+- **横向分体**　在「设置 → 大小」选择小、中或大间距。两边各有一个空格键，都支持滑动。选择「连体」恢复。
+- **文本宏**　点顶部「剪贴板」（各尺寸均显示文字和剪贴板列表图标），面板有「文本宏」和「剪贴板」两个标签页，默认打开「文本宏」。选「新建」，填写名称和多行纯文本并保存。点名称插入，点铅笔编辑或删除。文本宏只保存在本机偏好设置中，请勿存放密码。
+- **剪贴板历史**　点顶部「剪贴板」，在「剪贴板」标签页中开启历史记录，也可在「设置 → 锁屏与权限」开启。默认关闭。开启后即使键盘隐藏也会定期检查新复制的内容，最多在内存保留 20 条去重的纯文本。单条文本和宏均限 16 KB。跳过标记为保密或临时的内容，未标记的敏感文本仍可能被记录。支持单条删除和清空，关闭功能或退出应用即清空。
+
+请先点目标输入框再选文本。插入符号、宏或历史条目不会覆盖系统剪贴板。安全输入、可识别的密码框及部分未提供辅助功能的编辑器不支持这些操作。请先完成正在进行的拼音组词。
+
 ## 自定义快捷键
 
 1. 先点目标应用，再点键盘顶部的「⌘ 快捷键」（窄布局显示「⌘」）。它和 Fn 一样，可展开或收起数字行正上方的一排大按钮。两排可同时展开，键盘会记住展开状态。
@@ -150,6 +194,14 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 4. 按住任意快捷键左右拖动，松手保存顺序。预设和自定义组合可混排。拖到翻页箭头上松手可跨页移动，拖出快捷键行松手则取消。
 5. 右键点快捷键，选「删除」即可移除。右键点「+」或在「设置 → 入口与按键」中找到「恢复预设快捷键」，可逐个或一起补回已删除的预设，保留现有顺序。全部删空后仍可添加或恢复。自定义组合删除后可重新录入。
 6. 右键点快捷键，选「重命名…」可编辑显示名称，预设也能改名。例如，Ctrl+C（⌃C）可显示为「中断」，原触发组合保持不变。名称与 Vibe Coding 快捷栏分开保存。右键选「恢复默认名称」，或将名称留空后保存，即可复原。
+
+## 拼音候选栏
+
+「设置 → 入口与按键 → 同步拼音候选词」默认开启，需要辅助功能权限。使用豆包拼音或 macOS 自带的简体拼音时，点键盘顶部的词即可确认输入。候选栏临时占用快捷键行，未展开快捷键时使用工具栏。点「×」只收起本次候选栏，不结束组词。输入法自己的候选窗仍然可用。
+
+候选栏每页最多显示九个词。向左滑动或点右箭头翻到下一页，向右滑动或点左箭头返回上一页。可以用鼠标按住候选词横向拖动，也可以用触控板横向滚动。豆包跟随输入法翻页，系统拼音在 A5 OSK 内独立翻页，点显示的词即可上屏。
+
+应用或输入法未提供可识别的辅助功能控件时，请继续使用原候选窗。切换输入框或候选内容变化后，已失效的点选会被忽略。安全输入和可识别的密码框不显示候选栏。候选文字仅在本机内存中短暂使用，不保存、不上传。
 
 ## 豆包语音输入
 
@@ -173,7 +225,7 @@ A5 OSK 会先切换到已启用的豆包输入法，之后保持该输入法。�
 | 大写和符号 | ⇧ 对下一个键有效。⇪ 保持字母大写，再点取消。它只影响本面板 |
 | 功能键 | 点 Fn 展开或收起 F1 到 F12。系统和目标应用决定功能键的实际行为 |
 
-面板按美式 ANSI 键位显示。输入法自身的中英文状态、标点设置和非美式布局可能改变结果。部分受保护的输入框可能不接受合成按键。A5 OSK 不记录输入内容，也不读取剪贴板。工具栏通过系统快捷键完成编辑。输入法和目标应用按各自的设置处理文本。
+面板按美式 ANSI 键位显示。输入法自身的中英文状态、标点设置和非美式布局可能改变结果。部分受保护的输入框可能不接受合成按键。工具栏的拷贝和粘贴使用系统快捷键。只有开启剪贴板历史后才会读取新复制的文本。输入法和目标应用按各自的设置处理文本。
 
 设置中的「高亮实体按键」可独立切换，默认开启。仅在键盘显示且高亮开启时，A5 OSK 才读取屏幕键位对应实体键的当前按下状态，按下时高亮，松开即复原。不保存按键历史、不读取字符、不上传按键数据。系统安全输入启用时暂停高亮。屏幕共享时可关闭此开关。
 
@@ -192,7 +244,7 @@ A5 OSK 会先切换到已启用的豆包输入法，之后保持该输入法。�
 
 ## Privacy / 隐私
 
-A5 OSK uses Accessibility to identify editable controls and post the keys you click. Optional lock screen integration checks the local session state and controls the macOS keyboard through the Input menu. It does not interact with the password field. Optional physical-key highlighting checks the current state of displayed keys while the panel is visible. The app stores settings and shortcut names locally. It does not record typed text, read clipboard contents, or capture audio. Third-party input methods process input under their own policies.
+A5 OSK uses Accessibility to identify editable controls and post the keys you click. With Pinyin candidate sync enabled, it temporarily displays a page of suggestions from Doubao Pinyin or macOS Pinyin – Simplified while the keyboard is shown. These suggestions are never saved or transmitted by A5 OSK. Optional lock screen integration checks the local session state and controls the macOS keyboard through the Input menu. It does not interact with the password field. Optional physical-key highlighting checks the current state of displayed keys while the panel is visible. Settings, shortcut names and user-created text macros are stored locally. Clipboard history is off by default. When enabled, it checks for changes even with the keyboard hidden and retains up to 20 new plain-text entries in memory until disabled or the app quits. Unmarked sensitive content may be included. A5 OSK does not upload clipboard entries or macros, log keystrokes or capture audio. Third-party input methods process input under their own policies.
 
 ## License / 许可
 

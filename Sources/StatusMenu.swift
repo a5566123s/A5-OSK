@@ -35,11 +35,14 @@ enum StatusMenu {
         type == .rightMouseUp || (type == .leftMouseUp && modifiers.contains(.control))
     }
 
-    static func make(visible: Bool, settings: @escaping () -> Void, toggle: @escaping () -> Void,
+    static func make(visible: Bool, launcherVisible: Bool, settings: @escaping () -> Void,
+                     toggle: @escaping () -> Void, toggleLauncher: @escaping () -> Void,
                      restart: @escaping () -> Void, quit: @escaping () -> Void) -> NSMenu {
         let menu = NSMenu(title: "A5 OSK")
         menu.addItem(Command(visible ? "隐藏键盘" : "显示键盘",
                              icon: visible ? "keyboard.chevron.compact.down" : "keyboard", run: toggle))
+        menu.addItem(Command(launcherVisible ? "隐藏悬浮球" : "显示悬浮球",
+                             icon: "capsule", run: toggleLauncher))
         menu.addItem(Command("设置", icon: "gearshape", run: settings))
         menu.addItem(.separator())
         menu.addItem(Command("重新启动 A5 OSK", icon: "arrow.clockwise", run: restart))

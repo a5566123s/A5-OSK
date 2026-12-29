@@ -165,6 +165,8 @@ struct KeyboardTests {
         }
         testLauncherScale()
         testTouchSettings()
+        testPinyinBar()
+        TextToolsTests.run()
         testInputAvoidance()
         testScreenWidthPercent()
         let panel = keyboard.panel
@@ -195,7 +197,7 @@ struct KeyboardTests {
                         let direct = tiles.filter { $0.style == .shortcut }
                         let arrows = tiles.filter { ["chevron.left", "chevron.right"].contains($0.icon) }
                         let add = tiles.filter { $0.icon == "plus" }
-                        precondition(tiles.count == 76 + (fn ? 13 : 0) + (access ? 0 : 1) + direct.count + add.count + arrows.count)
+                        precondition(tiles.count == 77 + (fn ? 13 : 0) + (access ? 0 : 1) + direct.count + add.count + arrows.count)
                         precondition(tiles.contains { $0.icon == "pin" })
                         precondition(tiles.contains { $0.icon == BottomKeyboardIcon.name })
                         precondition(add.count == (expanded ? 1 : 0))
@@ -214,6 +216,9 @@ struct KeyboardTests {
                         precondition(!microphones[0].frame.intersects(view.subviews.first { $0 is Handle }!.frame))
                         let grip = view.subviews.first { $0 is Handle }!
                         precondition(tiles.filter { $0.icon == "command" }.count == 1)
+                        let clipboard = tiles.first { $0.title == "剪贴板" }!
+                        precondition(clipboard.icon == "list.clipboard.fill" && clipboard.frame.width >= 68)
+                        precondition(clipboard.icon != tiles.first { $0.toolTip == "粘贴" }?.icon)
                         for (index, tile) in tiles.enumerated() {
                             precondition(!tile.frame.intersects(grip.frame))
                             precondition(view.bounds.contains(tile.frame))
@@ -611,15 +616,103 @@ private func testInputAvoidance() {
     print("PASS: automatic and manual avoidance, pinned full width, shortcuts, large editor and restoration")
 }
 
+private func testPinyinBar() {
+    typealias Provider = PinyinContext.Provider
+    precondition(Provider("com.apple.inputmethod.SCIM.ITABC") == .apple)
+    precondition(Provider("com.bytedance.inputmethod.doubaoime.pinyin") == .doubao)
+    precondition(Provider("com.apple.inputmethod.SCIM.WBX") == nil && Provider("com.apple.keylayout.ABC") == nil)
+    precondition(!PinyinReader.allowed(role: "AXTextField", subrole: "AXSecureTextField"))
+    precondition(!PinyinReader.allowed(role: "AXSecureTextField", subrole: nil))
+    precondition(!PinyinReader.allowed(role: "AXButton", subrole: nil))
+    precondition(PinyinReader.allowed(role: "AXTextArea", subrole: nil))
+    let pid = getpid()
+    let context = PinyinContext(provider: .doubao, target: pid, owner: pid)
+    let focus = AXUIElementCreateApplication(pid)
+    let other = AXUIElementCreateSystemWide()
+    let words = ["你好", "你好啊", "你", "好", "呢", "泥", "拟", "妮", "尼"]
+    let items = words.enumerated().map { PinyinCandidate(number: $0.offset + 1, text: $0.element)! }
+    let page = PinyinPage(context: context, focus: focus, window: focus, items: items, buttons: [])
+    precondition(page.matches(page))
+    precondition(!page.matches(PinyinPage(context: context, focus: other, window: focus, items: items, buttons: [])))
+    precondition(!page.matches(PinyinPage(context: context, focus: focus, window: other, items: items, buttons: [])))
+    precondition(!page.matches(PinyinPage(context: context, focus: focus, window: focus, items: Array(items.dropLast()), buttons: [])))
+
+    let suite = "local.a5osk.tests.pinyin." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let keyboard = Keyboard(defaults: defaults)
+    let panel = keyboard.panel
+    panel.alphaValue = 0
+    panel.ignoresMouseEvents = true
+    defer { keyboard.hide() }
+    precondition(keyboard.syncCandidates)
+    keyboard.show()
+    for width in [640, 920, 1200] {
+        for shortcut in [true, false] {
+            keyboard.width = CGFloat(width)
+            keyboard.shortcutsVisible = shortcut
+            keyboard.functions = shortcut
+            keyboard.layout(permission: true)
+            let original = panel.surface.subviews
+            let frame = panel.frame
+            let hidden = original.map(\.isHidden)
+            keyboard.displayCandidates(items)
+            let added = panel.surface.subviews.compactMap { $0 as? Tile }.filter { $0.toolTip?.hasPrefix("选择候选词") == true }
+            precondition(added.map(\.title) == words && panel.frame == frame)
+            let arrows = panel.surface.subviews.compactMap { $0 as? Tile }.filter {
+                ["候选词上一页", "候选词下一页"].contains($0.toolTip ?? "")
+            }
+            precondition(arrows.count == 2 && arrows[0].frame.maxX <= added[0].frame.minX)
+            precondition(arrows[1].frame.minX >= added.last!.frame.maxX)
+            for key in added + arrows {
+                precondition(key.onSwipe != nil && key.onScroll != nil)
+                precondition(panel.surface.bounds.contains(key.frame) && key.frame.width > 35)
+                precondition(!original.contains { !$0.isHidden && $0.frame.intersects(key.frame) })
+            }
+            let middle = added[4]
+            var turns = [PinyinDirection]()
+            var taps = 0
+            middle.onSwipe = { turns.append($0) }
+            middle.action = { taps += 1 }
+            let center = middle.convert(NSPoint(x: middle.bounds.midX, y: middle.bounds.midY), to: nil)
+            func drag(_ distances: [CGFloat]) {
+                for (i, dx) in distances.enumerated() {
+                    let type: NSEvent.EventType = i == 0 ? .leftMouseDown :
+                        (i == distances.count - 1 ? .leftMouseUp : .leftMouseDragged)
+                    panel.sendEvent(NSEvent.mouseEvent(with: type, location: NSPoint(x: center.x + dx, y: center.y),
+                        modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                        eventNumber: 1, clickCount: 1, pressure: 1)!)
+                }
+            }
+            drag([0, -40, -75, 0])
+            drag([0, 48])
+            drag([0, -12, 0])
+            precondition(turns == [.next, .previous] && taps == 0)
+            drag([0, 2, 0])
+            precondition(taps == 1)
+            keyboard.displayCandidates([])
+            precondition(panel.frame == frame && panel.surface.subviews == original && original.map(\.isHidden) == hidden)
+        }
+    }
+    keyboard.syncCandidates = false
+    keyboard.displayCandidates(items)
+    precondition(!Keyboard(defaults: defaults).syncCandidates)
+    precondition(panel.surface.subviews.allSatisfy { $0.toolTip?.hasPrefix("选择候选词") != true })
+    print("PASS: pinyin providers, secure fields, stale focus/window/page, fixed layout and setting")
+}
+
 private func testTouchSettings() {
     let suite = "local.a5osk.tests.settings." + UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
     let keys = Keyboard(defaults: defaults)
     let launcher = LauncherPanel(defaults: defaults)
+    let release = PublishedRelease(tag: "v1.15.0", notes: "Test", hasDMG: true)
+    defaults.set(try! JSONEncoder().encode(release), forKey: "updates.dev.latest")
+    let updates = UpdateChecker(defaults: defaults, source: .development, installed: "1.14.0")
     let model = SettingsModel(keyboard: keys, launcher: launcher,
                               autoShow: AutoShow(keyboard: keys, defaults: defaults),
-                              lockKeyboard: LockKeyboardLink(), defaults: defaults)
+                              lockKeyboard: LockKeyboardLink(), defaults: defaults, updates: updates)
     let panel = keys.panel
     panel.alphaValue = 0
     panel.ignoresMouseEvents = true
@@ -629,6 +722,12 @@ private func testTouchSettings() {
     model.selectWidth(points: 920)
     precondition(keys.screenWidthPercent == 0 && keys.width == 920)
     let buttons = panel.surface.subviews.compactMap { $0 as? Tile }
+    let gear = buttons.first { $0.icon == "gearshape" }!
+    precondition(gear.showsBadge && keys.updateAvailable && !updates.automatic)
+    updates.toggleSkip()
+    precondition(!gear.showsBadge && !keys.updateAvailable)
+    updates.toggleSkip()
+    precondition(gear.showsBadge && keys.updateAvailable)
     let pin = buttons.first { $0.icon == "pin" }!
     pin.action?()
     precondition(keys.dragLocked && pin.selected && pin.icon == "pin.fill")
@@ -651,6 +750,25 @@ private func testTouchSettings() {
     settings.alphaValue = 0
     settings.ignoresMouseEvents = true
     settings.present(on: panel.screen)
+    model.selectPage(.entry)
+    launcher.alphaValue = 0
+    launcher.ignoresMouseEvents = true
+    launcher.showAtSavedPosition()
+    defer { launcher.orderOut(nil) }
+    let originalPosition = launcher.frame.origin
+    for show in [false, true] {
+        let menu = StatusMenu.make(visible: panel.isVisible, launcherVisible: model.floating,
+                                   settings: {}, toggle: {}, toggleLauncher: model.toggleLauncher,
+                                   restart: {}, quit: {})
+        let index = menu.indexOfItem(withTitle: show ? "显示悬浮球" : "隐藏悬浮球")
+        precondition(index >= 0)
+        menu.performActionForItem(at: index)
+        precondition(launcher.isVisible == show && model.floating == show)
+        precondition(defaults.bool(forKey: "showLauncher") == show)
+        precondition(panel.isVisible && settings.isVisible)
+    }
+    precondition(launcher.frame.origin == originalPosition)
+    print("PASS: status menu toggles launcher independently and preserves its location and preference")
     for page in SettingsPage.allCases {
         model.selectPage(page)
         settings.contentView?.layoutSubtreeIfNeeded()

@@ -2,6 +2,13 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
+    @ObservedObject private var updates: UpdateChecker
+
+    init(model: SettingsModel) {
+        self.model = model
+        updates = model.updates
+    }
+
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var solid
     private var keys: Keyboard { model.keyboard }
@@ -28,7 +35,13 @@ struct SettingsView: View {
                         Button { model.selectPage(page) } label: {
                             VStack(spacing: 5) {
                                 Image(systemName: page.icon).font(.system(size: 23, weight: .medium)).frame(height: 26)
+                                    .overlay(alignment: .topTrailing) {
+                                        if page == .about && updates.showBadge {
+                                            Circle().fill(.red).frame(width: 9, height: 9).offset(x: 5)
+                                        }
+                                    }
                                 Text(page.rawValue).font(.system(size: compact ? 14 : 16, weight: .medium))
+                                    .lineLimit(1).minimumScaleFactor(0.9)
                             }
                             .frame(maxWidth: .infinity, minHeight: 64)
                             .foregroundStyle(active ? Color.settingsBlue : Color.primary)
@@ -49,6 +62,7 @@ struct SettingsView: View {
                         case .display: display
                         case .entry: entry
                         case .privacy: privacy
+                        case .about: AboutUpdatesView(updates: updates)
                         }
                     }
                     .frame(maxWidth: 900, alignment: .leading)
@@ -100,6 +114,11 @@ struct SettingsView: View {
                 WidthIllustration(percent: percent, selected: keys.screenWidthPercent == percent,
                                   height: previewHeight) { model.selectWidth(percent: percent) }
             }
+        }
+        heading("横向分体")
+        ChoiceStrip(labels: ["连体", "小间距", "中间距", "大间距"],
+                    selection: [0, 14, 22, 30].firstIndex(of: keys.splitPercent)) { index in
+            model.change { keys.splitPercent = [0, 14, 22, 30][index] }
         }
         Divider().padding(.vertical, 3)
         HStack {
@@ -185,7 +204,7 @@ struct SettingsView: View {
             model.change { model.wide.toggle() }
         }
         SettingRow(icon: "capsule", title: "显示悬浮球", detail: "长按键盘图标区域，松开即可打开设置。", value: model.floating) {
-            model.change { model.floating.toggle() }
+            model.toggleLauncher()
         }
         SettingRow(icon: "mic", title: "悬浮球显示豆包语音", value: launcher.voiceEnabled) {
             model.change { launcher.voiceEnabled.toggle() }
@@ -194,6 +213,24 @@ struct SettingsView: View {
                    value: launcher.codingEnabled) { model.change { launcher.codingEnabled.toggle() } }
         Divider()
         heading("按键")
+        SettingRow(icon: "arrow.up.and.down.and.arrow.left.and.right", title: "空格键触控板",
+                   detail: "按住空格滑动移动光标，先点 Shift 可选中文字。", value: keys.cursorPadEnabled) {
+            model.change { keys.cursorPadEnabled.toggle() }
+        }
+        SettingRow(icon: "character.cursor.ibeam", title: "长按弹出符号",
+                   detail: "长按数字、标点或字母，再滑到符号上松开或轻点选择。", value: keys.symbolHoldEnabled) {
+            model.change { keys.symbolHoldEnabled.toggle() }
+        }
+        SettingRow(icon: "list.clipboard.fill", title: "剪贴板",
+                   detail: "点键盘顶部的「剪贴板」，可管理文本宏和查看剪贴板历史。") {
+            model.close()
+            model.showKeyboard()
+            keys.openShelf()
+        }
+        SettingRow(icon: "text.bubble", title: "同步拼音候选词",
+                   detail: "豆包和系统简体拼音组词时，点键盘顶部的候选词即可上屏。", value: keys.syncCandidates) {
+            model.change { keys.syncCandidates.toggle() }
+        }
         SettingRow(icon: "keyboard", title: "高亮实体按键", value: keys.highlights.enabled) {
             model.change { keys.highlights.enabled.toggle() }
         }
@@ -213,6 +250,19 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var privacy: some View {
+        heading("剪贴板")
+        SettingRow(icon: "clipboard", title: "剪贴板历史",
+                   detail: "仅在内存保留最近 20 条新复制的短文本，可能含敏感内容。关闭或退出即清空。",
+                   value: keys.textLibrary.historyEnabled) {
+            model.change { keys.textLibrary.historyEnabled.toggle() }
+        }
+        if keys.textLibrary.historyEnabled {
+            SettingRow(icon: "trash", title: "清空剪贴板历史",
+                       detail: "保留系统剪贴板当前内容。") {
+                model.change { keys.textLibrary.clearHistory() }
+            }
+        }
+        Divider()
         heading("锁屏键盘")
         SettingRow(icon: "lock", title: "锁屏键盘联动", detail: "锁屏时显示系统辅助键盘，解锁后只收起由 A5 OSK 打开的键盘。",
                    value: model.lockKeyboard.enabled) {

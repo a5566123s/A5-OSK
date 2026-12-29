@@ -3,7 +3,7 @@ import SwiftUI
 
 enum SettingsPage: String, CaseIterable {
     case size = "大小", popup = "自动弹出", display = "显示与位置"
-    case entry = "入口与按键", privacy = "锁屏与权限"
+    case entry = "入口与按键", privacy = "锁屏与权限", about = "关于与更新"
 
     var icon: String {
         switch self {
@@ -12,6 +12,7 @@ enum SettingsPage: String, CaseIterable {
         case .display: return "circle.lefthalf.filled"
         case .entry: return "square.grid.2x2"
         case .privacy: return "lock"
+        case .about: return "info.circle"
         }
     }
 }
@@ -22,6 +23,7 @@ final class SettingsModel: ObservableObject {
     let launcher: LauncherPanel
     let autoShow: AutoShow
     let lockKeyboard: LockKeyboardLink
+    let updates: UpdateChecker
     private let defaults: UserDefaults
     @Published var page: SettingsPage = .size
     private(set) var devices: [HardwareKeyboard]?
@@ -31,12 +33,15 @@ final class SettingsModel: ObservableObject {
     var close: () -> Void = {}
 
     init(keyboard: Keyboard, launcher: LauncherPanel, autoShow: AutoShow,
-         lockKeyboard: LockKeyboardLink, defaults: UserDefaults = .standard) {
+         lockKeyboard: LockKeyboardLink, defaults: UserDefaults = .standard, updates: UpdateChecker? = nil) {
         self.keyboard = keyboard
         self.launcher = launcher
         self.autoShow = autoShow
         self.lockKeyboard = lockKeyboard
         self.defaults = defaults
+        self.updates = updates ?? UpdateChecker(defaults: defaults)
+        keyboard.updateAvailable = self.updates.showBadge
+        self.updates.onBadge = { [weak keyboard] visible in keyboard?.updateAvailable = visible }
         defaults.register(defaults: ["wideMenuItem": true, "showLauncher": true])
     }
 
@@ -51,6 +56,10 @@ final class SettingsModel: ObservableObject {
             if newValue { launcher.showAtSavedPosition() }
             else { launcher.orderOut(nil) }
         }
+    }
+
+    func toggleLauncher() {
+        change { floating.toggle() }
     }
 
     func change(_ action: () -> Void) {
@@ -80,7 +89,7 @@ final class SettingsModel: ObservableObject {
     private var lastState = [Int]()
     func refresh(force: Bool = false) {
         let next = [keyboard.panel.isVisible ? 1 : 0, keyboard.dragLocked ? 1 : 0,
-                    keyboard.missingPresets.count, lockKeyboard.failed ? 1 : 0,
+                    keyboard.missingPresets.count, keyboard.textLibrary.historyEnabled ? 1 : 0, lockKeyboard.failed ? 1 : 0,
                     AXIsProcessTrusted() ? 1 : 0]
         let connected = page == .popup ? HardwareKeyboard.devices() : nil
         guard force || next != lastState || devices != connected else { return }

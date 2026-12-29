@@ -56,7 +56,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             keyboard.layout(centered: true)
         }
-        if CommandLine.arguments.contains("--show-settings") { showSettings() }
+        settings.updates.launchUpdate = { [weak self] url in
+            guard let self else { return false }
+            let show = self.keyboard.panel.isVisible && !self.autoShow.automatic && self.keyboard.sender.permitted
+            return await withCheckedContinuation { continuation in
+                Relaunch.start(appURL: url, show: show) { continuation.resume(returning: $0) }
+            }
+        }
+        settings.updates.didInstall = { NSApp.terminate(nil) }
+        settings.updates.schedule()
+        if CommandLine.arguments.contains("--check-for-updates") {
+            settings.updates.check()
+            settings.selectPage(.about)
+            showSettings()
+        } else if CommandLine.arguments.contains("--show-settings") { showSettings() }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
             if self.awaitingAccess && self.keyboard.sender.permitted {
@@ -93,8 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showMenu(from button: NSView) {
-        let menu = StatusMenu.make(visible: keyboard.panel.isVisible, settings: { [weak self] in self?.showSettings() },
+        let menu = StatusMenu.make(visible: keyboard.panel.isVisible, launcherVisible: settings.floating,
+                                   settings: { [weak self] in self?.showSettings() },
                                    toggle: { [weak self] in self?.changeVisibility() },
+                                   toggleLauncher: settings.toggleLauncher,
                                    restart: { [weak self] in self?.restart() },
                                    quit: { [weak self] in self?.quit() })
         let y = button.isFlipped ? button.bounds.maxY : button.bounds.minY
@@ -102,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func restart() {
-        guard !restarting else { return }
+        guard !restarting, settings.updates.installing == nil else { return }
         restarting = true
         let show = keyboard.panel.isVisible && !autoShow.automatic && keyboard.sender.permitted
         Relaunch.start(appURL: Bundle.main.bundleURL, show: show) { [weak self] success in
@@ -181,6 +196,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if keyboard.panel.isVisible { keyboard.hide() }
         else { keyboard.show(); autoShow.avoidCurrentFocus() }
     }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard settings.updates.installing != nil else { return .terminateNow }
+        settings.selectPage(.about)
+        showSettings()
+        return .terminateCancel
+    }
+
     @objc private func quit() { NSApp.terminate(nil) }
 }
 

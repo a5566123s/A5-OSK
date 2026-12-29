@@ -37,6 +37,7 @@ universal: $(BUILD)/A5OSK-arm64 $(BUILD)/A5OSK-x86_64 $(BUILD)/A5OSK.icns Info.p
 	codesign --verify --strict --all-architectures "$(UNIVERSAL)"
 
 release-app: universal
+	plutil -insert A5Release -bool true "$(UNIVERSAL)/Contents/Info.plist"
 	/bin/bash Tools/signing.sh --release sign "$(UNIVERSAL)"
 
 dmg: release-app
@@ -60,7 +61,21 @@ $(BUILD)/A5OSK.icns: Tools/Icon.swift | $(BUILD)
 $(BUILD)/A5OSK: $(CORE) Sources/main.swift | $(BUILD)
 	$(SWIFTC) -O Sources/*.swift -o $@
 
+UPDATE_SOURCES = Sources/ReleaseVersion.swift Sources/ReleaseNotes.swift Sources/UpdateChecker.swift Sources/BrewLocation.swift Sources/UpdateInstaller.swift
+
 test: | $(BUILD)
+	$(SWIFTC) Sources/TypingGestures.swift Tests/TypingGesturesTests.swift -o $(BUILD)/typing-test
+	$(BUILD)/typing-test
+	$(SWIFTC) Sources/PinyinSwipe.swift Tests/PinyinSwipeTests.swift -o $(BUILD)/pinyin-swipe-test
+	$(BUILD)/pinyin-swipe-test
+	$(SWIFTC) Sources/PinyinSwipe.swift Sources/PinyinCandidate.swift Tests/PinyinCandidateTests.swift -o $(BUILD)/pinyin-test
+	$(BUILD)/pinyin-test
+	$(SWIFTC) Sources/BrewLocation.swift Tests/BrewLocationTests.swift -o $(BUILD)/brew-location-test
+	$(BUILD)/brew-location-test
+	$(SWIFTC) $(UPDATE_SOURCES) Tests/UpdateTests.swift -o $(BUILD)/update-test
+	$(BUILD)/update-test
+	$(SWIFTC) $(UPDATE_SOURCES) Tests/InstallerTests.swift -o $(BUILD)/installer-test
+	$(BUILD)/installer-test
 	$(SWIFTC) Sources/Placement.swift Tests/PlacementTests.swift -o $(BUILD)/placement-test
 	$(BUILD)/placement-test
 	$(SWIFTC) $(CORE) Tests/DoubaoVoiceTests.swift -o $(BUILD)/voice-test
@@ -73,7 +88,7 @@ test: | $(BUILD)
 	$(BUILD)/policy-test
 	$(SWIFTC) Sources/KeyLayout.swift Tests/LayoutTests.swift -o $(BUILD)/layout-test
 	$(BUILD)/layout-test
-	$(SWIFTC) $(CORE) Tests/ShortcutOrderTests.swift Tests/KeyboardTests.swift -o $(BUILD)/test
+	$(SWIFTC) $(CORE) Tests/ShortcutOrderTests.swift Tests/TextToolsTests.swift Tests/KeyboardTests.swift -o $(BUILD)/test
 	$(BUILD)/test
 	$(SWIFTC) Sources/EditableTarget.swift Tests/TargetTests.swift -o $(BUILD)/target-test
 	$(BUILD)/target-test
