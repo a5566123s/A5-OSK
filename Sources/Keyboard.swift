@@ -54,10 +54,35 @@ final class Keyboard {
     var onInsert: (String) -> Bool = TextInsertion.insert
     private lazy var macroEditor = MacroEditor()
     private weak var shelf: TextShelf?
-    private weak var symbols: SymbolPicker?
+    private weak var holdPicker: HoldPicker?
+    var selectInputSource: (String) -> Bool = { id in
+        InputMethod.available.first(where: { $0.id == id })?.select() == true
+    }
+    weak var vibeBar: VibeBar?
+    private(set) weak var center: SplitCenter?
+    var splitMode: SplitMode {
+        get { SplitMode.load(defaults) }
+        set {
+            newValue.save(defaults)
+            center?.display(newValue)
+        }
+    }
+    private var tabletPage = TabletPage.letters
+    var tabletSplit: Bool {
+        get { defaults.bool(forKey: "tabletSplit") }
+        set {
+            tabletPage = .letters
+            setTypingPreference(newValue, "tabletSplit")
+        }
+    }
+    private var usesTablet: Bool { splitPercent > 0 && tabletSplit && !recording }
+
     var splitPercent: Int {
         get { [14, 22, 30].first { $0 == defaults.integer(forKey: "splitPercent") } ?? 0 }
-        set { setTypingPreference(newValue, "splitPercent") }
+        set {
+            tabletPage = .letters
+            setTypingPreference(newValue, "splitPercent")
+        }
     }
     var cursorPadEnabled: Bool {
         get { defaults.bool(forKey: "cursorPad") }
@@ -86,7 +111,7 @@ final class Keyboard {
     }
 
     private func updateCandidateSync() {
-        pinyin.setActive(panel.isVisible && syncCandidates && displayedPermission && !recording && shelf == nil && symbols == nil)
+        pinyin.setActive(panel.isVisible && syncCandidates && displayedPermission && !recording && shelf == nil && holdPicker == nil)
     }
 
     private var shortcutPage = 0
@@ -143,20 +168,41 @@ final class Keyboard {
     init(defaults: UserDefaults = .standard, pasteboard: @escaping () -> NSPasteboard = { .general }) {
         self.defaults = defaults
         textLibrary = TextLibrary(defaults: defaults, pasteboard: pasteboard)
-        defaults.register(defaults: ["cursorPad": true, "symbolHold": true])
+        defaults.register(defaults: ["cursorPad": true, "symbolHold": true, "tabletSplit": true])
         defaults.register(defaults: ["width": 920, "smartAvoidance": true, "syncPinyinCandidates": true])
         positions = PanelPositions(defaults: defaults)
         fade = PanelFade(panel: panel, defaults: defaults)
         highlights = HardwareHighlights(panel: panel, fade: fade, defaults: defaults)
         pinyin.onChange = { [weak self] in
             guard let self else { return }
-            displayCandidates(pinyin.items)
+            displayCandidates(pinyin.items, selectedIndex: pinyin.selectedIndex)
         }
         textLibrary.onChange = { [weak self] in self?.shelf?.refresh() }
         positions.importLegacyPosition()
         panel.surface.dragLocked = defaults.bool(forKey: "keyboardDragLocked")
-        onStroke = { [weak self] stroke in self?.sender.send(stroke) }
+        onStroke = { [weak self] stroke in
+            guard let self else { return }
+            sender.send(stroke)
+            if !stroke.repeating && stroke.flags.intersection([.maskControl, .maskCommand]).isEmpty {
+                refreshRemotePointer()
+            }
+        }
         panel.surface.onDragStart = { [weak self] in self?.beginDrag() }
+    }
+
+    private func refreshRemotePointer() {
+        guard let tap = NSApp.currentEvent, tap.window === panel, tap.type == .leftMouseUp,
+              let point = tap.cgEvent?.location,
+              let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              let refresh = SplitPointerRefresh(split: splitPercent > 0, event: tap, position: point, target: pid)
+        else { return }
+        // Let the destination handle keyDown before refreshing the cursor.
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(35)) { [weak self] in
+            guard let self, panel.isVisible, splitPercent > 0,
+                  NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == panel.windowNumber
+            else { return }
+            sender.refreshPointer(refresh)
+        }
     }
 
     private func beginDrag() {
@@ -184,11 +230,13 @@ final class Keyboard {
     func hide() {
         onManualVisibility?()
         state = KeyboardState()
+        tabletPage = .letters
         recording = false
         vibeCapture = nil
         hideAfterCapture = false
         dragTimer?.invalidate()
         dismissOverlays()
+        center?.stop()
         panel.orderOut(nil)
         highlights.sync()
         updateCandidateSync()
@@ -241,7 +289,8 @@ final class Keyboard {
         let method = InputMethod.current
         languageID = method?.id
         language?.title = method?.abbreviation ?? "中/英"
-        language?.toolTip = "当前输入法：" + (method?.name ?? "未知") + "。点按切换中英文"
+        language?.toolTip = "当前输入法：" + (method?.name ?? "未知") + "。轻点切换中英文，长按选择输入法"
+        language?.setAccessibilityHelp(language?.toolTip)
     }
 
     static let bottom: [KeySpec] = [
@@ -282,9 +331,10 @@ final class Keyboard {
         let maxScale = adaptive ? max(1200 / 920.0, area.height / 640) : 1.32
         let showShortcuts = shortcutsVisible && vibeCapture == nil
         let functions = self.functions || vibeCapture != nil
+        let tablet = usesTablet
         let normalScale = min(w / 920, maxScale)
         func rows(limit: CGFloat? = nil) -> KeyboardRows {
-            KeyboardRows(scale: normalScale, adaptive: adaptive, functions: functions,
+            KeyboardRows(scale: normalScale, adaptive: adaptive, functions: functions, tablet: tablet,
                          shortcuts: showShortcuts, banner: banner, screenHeight: area.height, limit: limit)
         }
         var metrics = rows()
@@ -316,8 +366,10 @@ final class Keyboard {
         dismissOverlays()
         coveredButtons.removeAll()
         candidateButtons.removeAll()
+        center = nil
         panel.contentView?.subviews = []
         keys.removeAll()
+        language = nil
         state.clear()
         panel.surface.dragHeight = top
         let toolbarWidth = toolScale > 1 ? max(920, w / toolScale) : w
@@ -332,69 +384,118 @@ final class Keyboard {
                  icon: "lock.shield") { [weak self] _ in self?.onAccess?() }
         }
         var cursor = top + banner
-        var rows = KeyLayout.rows + [Self.bottom]
-        if functions { rows.insert(KeyLayout.functionRow, at: 0) }
         let split = splitPercent
         let cut = split > 0 ? (w * CGFloat(split) / 100).rounded() : 0
-        let splitTop = cursor + (showShortcuts ? extra + fnHeight : 0)
-        panel.surface.splitCutout = split == 0 ? nil :
-            NSRect(x: (w - cut) / 2 + gap, y: splitTop, width: cut - 2 * gap, height: metrics.height - pad - splitTop)
-        if split > 0 {
-            rows[rows.count - 1].replaceSubrange(4...4, with: [KeySpec("空格", 49, 2), KeySpec("空格", 49, 3.25)])
+        func addRow(_ row: [KeySpec], index: Int, height: CGFloat) {
+            let frames = metrics.keyFrames(row: row, index: index, y: cursor, step: height, width: w, cut: cut)
+            for (spec, rect) in zip(row, frames) {
+                addKey(spec, rect: rect, scale: scale, small: index < 0, split: split > 0, tablet: false)
+            }
+            cursor += height
         }
-        for (index, row) in rows.enumerated() {
-            let small = functions && index == 0
-            if showShortcuts && index == (functions ? 1 : 0) {
-                candidateFrame = NSRect(x: pad, y: cursor, width: w - 2 * pad, height: extra - gap)
-                shortcutRow(in: candidateFrame, gap: gap, scale: toolScale)
-                cursor += extra
+        if functions { addRow(KeyLayout.functionRow, index: -1, height: fnHeight) }
+        if showShortcuts {
+            candidateFrame = NSRect(x: pad, y: cursor, width: w - 2 * pad, height: extra - gap)
+            shortcutRow(in: candidateFrame, gap: gap, scale: toolScale)
+            cursor += extra
+        }
+        var centerTop = cursor
+        if tablet {
+            let buttons = tabletPage.buttons(width: w, pad: pad, gap: gap, cut: cut, top: cursor, step: rowHeight)
+            for (action, rect) in buttons {
+                switch action {
+                case .key(let spec):
+                    addKey(spec, rect: rect, scale: scale, small: false, split: true, tablet: true)
+                case .page(let page, let title):
+                    tile(rect, title, page == .letters ? .primary : .special, max(12, 16 * scale)) { [weak self] _ in
+                        guard let self else { return }
+                        tabletPage = page
+                        layout(permission: displayedPermission)
+                    }
+                case .symbol(let symbol, let quick):
+                    if quick { centerTop = rect.maxY + gap }
+                    tile(rect, symbol, quick ? .tool : .normal, max(14, (quick ? 17 : 22) * scale)) { [weak self] _ in
+                        self?.typeSymbol(symbol)
+                    }
+                }
             }
-            let step = small ? fnHeight : rowHeight
-            var left = pad
-            // Each half uses its own unit, keeping the central opening aligned
-            // despite the stagger and wide modifiers on the left and right.
-            let splitAfter = split == 0 ? row.count : (small ? 7 : [7, 6, 6, 6, 5][index - (functions ? 1 : 0)])
-            let half = split == 0 ? w - 2 * pad + gap : (w - 2 * pad - cut + gap) / 2
-            var unit = half / row.prefix(splitAfter).reduce(0) { $0 + $1.width }
-            for (i, spec) in row.enumerated() {
-                if i == splitAfter {
-                    unit = half / row.dropFirst(i).reduce(0) { $0 + $1.width }
-                    left = w - pad + gap - half
-                }
-                let next = left + spec.width * unit
-                let rect = NSRect(x: left.rounded(), y: cursor, width: next.rounded() - left.rounded() - gap, height: step - gap)
-                let code = spec.code
-                let style: Tile.Style = code == 36 ? .primary : (spec.shifted != nil || code == 49 ? .normal : .special)
-                let size: CGFloat = small || [55,58,59,49,1000].contains(code) ? 14 : (spec.shifted == nil ? 20 : 19)
-                let help = [1000:"切换中英文", 57:"锁定大写", 56:"Shift", 60:"Shift", 51:"退格", 36:"回车", 48:"Tab"][Int(code)] ?? ""
-                let button = tile(rect, spec.label, style, max(11, size * scale), help: help) { [weak self] view in
-                    self?.press(spec, view: view)
-                }
-                if code == 1000 { language = button; button.icon = "globe" }
-                if !recording && [51,123,124,125,126].contains(code) {
-                    button.repeatAction = { [weak self] in self?.repeatStroke() }
-                }
-                if !recording { configureGestures(button, spec) }
-                if split > 0 && [55, 58, 59].contains(code) && rect.width < size * scale * 3.8 {
-                    button.title = String(spec.label.prefix(1))
-                }
-                keys.append((spec, button))
-                left = next
+        } else {
+            let rows = split > 0 ? KeyLayout.splitRows : KeyLayout.rows
+            for (index, row) in rows.enumerated() { addRow(row, index: index, height: rowHeight) }
+            let space = Self.bottom[4]
+            let bottom = split > 0 ? [space] + Self.bottom.prefix(4) + Self.bottom.suffix(4) + [space] : Self.bottom
+            addRow(bottom, index: 4, height: rowHeight)
+        }
+        if cut > 0 && !recording {
+            let inset = min(gap * 1.5, cut * 0.03).rounded()
+            let region = NSRect(x: ((w - cut) / 2).rounded() + inset, y: centerTop,
+                                width: cut - inset * 2, height: metrics.height - pad - centerTop)
+            if region.width >= 60 && region.height >= 90 {
+                let module = SplitCenter(frame: region, keyboard: self, defaults: defaults)
+                center = module
+                panel.surface.addSubview(module)
+                module.display(splitMode)
             }
-            cursor += step
         }
         updateLanguage()
         paint()
         highlights.bind(keys)
         updateCandidateSync()
-        displayCandidates(pinyin.items)
+        displayCandidates(pinyin.items, selectedIndex: pinyin.selectedIndex)
         panel.invalidateShadow()
         panel.contentView?.needsDisplay = true
     }
 
+    func sendCenter(_ shortcut: Shortcut) {
+        guard panel.isVisible, !recording else { return }
+        state.clear()
+        paint()
+        send(shortcut.stroke)
+    }
+
+    func centerPointerAllowed() -> Bool {
+        guard panel.isVisible, !recording else { return false }
+        guard displayedPermission, sender.permitted else { onAccess?(); return false }
+        return true
+    }
+
+    private func typeSymbol(_ symbol: String) {
+        // Use normal key events for the punctuation available on the keyboard.
+        // Only dedicated Unicode symbols need the text insertion path.
+        if let key = KeyLayout.rows.joined().first(where: { $0.label == symbol || $0.shifted == symbol }) {
+            send(Stroke(code: key.code, flags: key.shifted == symbol ? .maskShift : []))
+        } else if insertText(symbol) {
+            refreshRemotePointer()
+        } else {
+            NSSound.beep()
+        }
+    }
+
+    private func addKey(_ spec: KeySpec, rect: NSRect, scale: CGFloat, small: Bool, split: Bool, tablet: Bool) {
+        let code = spec.code
+        let printable = spec.shifted != nil || code == 49
+        let style: Tile.Style = code == 36 ? .primary : (printable ? .normal : .special)
+        let size: CGFloat
+        if tablet { size = [49, 1000, 36].contains(code) ? 16 : 22 }
+        else { size = small || [55,58,59,49,1000].contains(code) ? 14 : (spec.shifted == nil ? 20 : 19) }
+        let help = [1000:"切换中英文", 57:"锁定大写", 56:"Shift", 60:"Shift", 51:"退格", 36:"回车", 48:"Tab"][Int(code)] ?? ""
+        let button = tile(rect, spec.label, style, max(11, size * scale), help: help) { [weak self] view in
+            self?.press(spec, view: view)
+        }
+        if code == 1000 { language = button; button.icon = "globe" }
+        if !recording && [51,123,124,125,126].contains(code) {
+            button.repeatAction = { [weak self] in self?.repeatStroke() }
+        }
+        if !recording { configureGestures(button, spec) }
+        if split && [55, 58, 59].contains(code) && rect.width < size * scale * 3.8 {
+            button.title = String(spec.label.prefix(1))
+        }
+        keys.append((spec, button))
+    }
+
     // Only replace the borrowed row. Rebuilding the entire keyboard on each
     // syllable would reset pending keys, interrupt presses and shift the layout.
-    func displayCandidates(_ items: [PinyinCandidate]) {
+    func displayCandidates(_ items: [PinyinCandidate], selectedIndex: Int? = 0) {
         candidateButtons.forEach { $0.removeFromSuperview() }
         candidateButtons.removeAll()
         coveredButtons.forEach { $0.isHidden = false }
@@ -430,7 +531,7 @@ final class Keyboard {
                 paint()
                 choose()
             }
-            button.selected = index == 0
+            button.selected = index == selectedIndex
             candidateButtons.append(button)
         }
         let close = NSRect(x: frame.maxX - control, y: frame.minY, width: control, height: frame.height)
@@ -555,8 +656,8 @@ final class Keyboard {
     }
 
     private func dismissOverlays() {
-        symbols?.removeFromSuperview()
-        symbols = nil
+        holdPicker?.removeFromSuperview()
+        holdPicker = nil
         shelf?.removeFromSuperview()
         shelf = nil
     }
@@ -585,7 +686,8 @@ final class Keyboard {
     }
 
     func openShelf() {
-        guard panel.isVisible, !recording, shelf == nil, symbols == nil else { return }
+        guard panel.isVisible, !recording, shelf == nil, holdPicker == nil else { return }
+        center?.stop()
         let view = TextShelf(frame: panel.surface.bounds, library: textLibrary)
         shelf = view
         updateCandidateSync()
@@ -603,7 +705,35 @@ final class Keyboard {
         panel.surface.addSubview(view)
     }
 
+    private func preparePicker(_ view: HoldPicker) {
+        holdPicker = view
+        updateCandidateSync()
+        view.onDismiss = { [weak self] in
+            self?.dismissOverlays()
+            self?.updateCandidateSync()
+        }
+    }
+
     private func configureGestures(_ button: Tile, _ spec: KeySpec) {
+        if spec.code == 1000 {
+            button.onHold = { [weak self, weak button] in
+                guard let self, let button, !recording, shelf == nil, holdPicker == nil else { return nil }
+                let methods = InputMethod.available.map { InputMethodPicker.Option(id: $0.id, name: $0.name) }
+                guard !methods.isEmpty else { return nil }
+                let view = InputMethodPicker()
+                preparePicker(view)
+                view.present(over: button, methods: methods, current: InputMethod.current?.id) { [weak self] id in
+                    guard let self, panel.isVisible, !recording else { return }
+                    state.clear()
+                    paint()
+                    pinyin.clear()
+                    if !selectInputSource(id) { NSSound.beep() }
+                    updateLanguage()
+                }
+                return view
+            }
+            return
+        }
         if spec.code == 49, cursorPadEnabled {
             button.toolTip = "点按空格，按住滑动移动光标，配合 Shift 选字"
             button.onCursorMove = { [weak self, weak button] codes, finished in
@@ -619,17 +749,12 @@ final class Keyboard {
         guard symbolHoldEnabled, spec.shifted != nil else { return }
         button.toolTip = "长按选择符号"
         button.onHold = { [weak self, weak button] in
-            guard let self, let button, !recording, shelf == nil, symbols == nil,
+            guard let self, let button, !recording, shelf == nil, holdPicker == nil,
                   state.pending.intersection([.maskControl, .maskCommand, .maskAlternate]).isEmpty else { return nil }
             let options = SymbolChoices.options(for: spec.code)
             guard !options.isEmpty else { return nil }
             let view = SymbolPicker()
-            symbols = view
-            updateCandidateSync()
-            view.onDismiss = { [weak self] in
-                self?.dismissOverlays()
-                self?.updateCandidateSync()
-            }
+            preparePicker(view)
             let uppercase = state.shifted(spec) && spec.label.first?.isLetter == true
             view.present(over: button, options: uppercase ? options.map { $0.uppercased() } : options) { [weak self] value in
                 if self?.insertText(value) == false { NSSound.beep() }
@@ -834,12 +959,14 @@ final class Keyboard {
     }
 
     private func paint() {
+        let tablet = usesTablet
         for (spec, button) in keys where spec.code != 1000 {
             button.selected = state.active(spec.code)
             if let alt = spec.shifted {
                 let shift = state.shifted(spec)
-                button.title = shift ? alt : spec.label
-                button.hint = spec.label.first?.isLetter == true ? "" : (shift ? "" : alt)
+                let letter = spec.label.first?.isLetter == true
+                button.title = shift || (tablet && letter) ? alt : spec.label
+                button.hint = tablet || letter || shift ? "" : alt
                 button.setAccessibilityLabel(button.title)
             }
         }
@@ -883,24 +1010,68 @@ final class Keyboard {
 private struct KeyboardRows {
     let scale, toolScale, top, gap, pad, extra, row, fn, height: CGFloat
 
-    init(scale normal: CGFloat, adaptive: Bool, functions: Bool, shortcuts: Bool,
+    func keyFrames(row: [KeySpec], index: Int, y: CGFloat, step: CGFloat, width: CGFloat, cut: CGFloat) -> [NSRect] {
+        let span = width - 2 * pad + gap
+        func rect(_ x: CGFloat, _ pitch: CGFloat) -> NSRect {
+            NSRect(x: x, y: y, width: pitch - gap, height: step - gap)
+        }
+        guard cut > 0 else {
+            let unit = span / row.reduce(0) { $0 + $1.width }
+            var left = pad
+            return row.map { key in
+                let start = left.rounded()
+                left += key.width * unit
+                return rect(start, left.rounded() - start)
+            }
+        }
+
+        // Build both hands from the outer edge toward the center. Only the
+        // innermost column absorbs rounding and spans any unused slots.
+        let half = floor((span - cut) / 2)
+        let unit = (half / 7).rounded()
+        let splitAfter = (row.count + 1) / 2
+        return row.indices.map { i in
+            let left = i < splitAfter
+            let offset = left ? i : row.count - 1 - i
+            let count = left ? splitAfter : row.count - splitAfter
+            let start: CGFloat
+            let pitch: CGFloat
+            if index < 0 {
+                // The extra Esc key stays on the left. F1…F12 all have the same width.
+                pitch = floor(half / 7)
+                start = CGFloat(offset) * pitch
+            } else {
+                // Each outer spacebar spans three columns instead of one.
+                let extra = index == 4 ? 2 : 0
+                start = offset == 0 ? 0 : CGFloat(offset + extra) * unit
+                let end = offset == count - 1 ? half : CGFloat(offset + 1 + extra) * unit
+                pitch = end - start
+            }
+            return rect(left ? pad + start : width - pad + gap - start - pitch, pitch)
+        }
+    }
+
+    init(scale normal: CGFloat, adaptive: Bool, functions: Bool, tablet: Bool, shortcuts: Bool,
          banner: CGFloat, screenHeight: CGFloat, limit: CGFloat?) {
-        let rows: CGFloat = functions ? 5.76 : 5
+        let count: CGFloat = tablet ? 4 : 5
+        let rowSize: CGFloat = tablet && adaptive ? 54 : 58
+        let spacing: CGFloat = adaptive && !tablet ? 4 : 6
+        let rows: CGFloat = count + (functions ? 0.76 : 0)
         if let limit {
-            let units = 48 + (rows + (shortcuts ? 1 : 0)) * 58 + (adaptive ? 4 : 6)
+            let units = 48 + (rows + (shortcuts ? 1 : 0)) * rowSize + spacing
             scale = min(normal, max(0.5, (limit - banner) / units))
         } else {
             scale = normal
         }
         toolScale = adaptive ? max(1, scale) : 1
         top = (48 * toolScale).rounded()
-        gap = ((adaptive ? 4 : 6) * scale).rounded()
+        gap = (spacing * scale).rounded()
         pad = ((adaptive ? 8 : 12) * scale).rounded()
         let available = min(screenHeight - 16, (limit ?? screenHeight) + gap) - pad - top - banner
-        let desired = (58 * scale).rounded()
+        let desired = (rowSize * scale).rounded()
         extra = shortcuts ? min(max(52, desired), floor(available / 6)) : 0
         row = min(desired, floor((available - extra) / rows))
         fn = functions ? (row * 0.76).rounded() : 0
-        height = top + banner + fn + extra + row * 5 + pad - gap
+        height = top + banner + fn + extra + row * count + pad - gap
     }
 }

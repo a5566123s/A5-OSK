@@ -88,7 +88,7 @@ final class VibeBar: NSView {
         show(item)
     }
 
-    private func editMacro(_ item: TextMacro?) {
+    func editMacro(_ item: TextMacro?) {
         keyboard?.editVibeMacro(item) { [weak self] id in self?.addMacro(id) }
     }
 
@@ -125,13 +125,19 @@ final class VibeBar: NSView {
     private func show(_ item: VibeItem?) {
         reload(showing: item)
         onLayoutChange?()
+        keyboard?.center?.refreshVibe(showing: item)
     }
 
     private(set) var picker: VibePicker?
 
-    private func togglePicker(from plus: Tile) {
+    private weak var pickerAnchor: Tile?
+    func dismissPicker(in view: NSView) {
+        if pickerAnchor?.isDescendant(of: view) == true { picker?.dismiss() }
+    }
+
+    func togglePicker(from plus: Tile) {
         if let picker { picker.dismiss(); return }
-        guard let window, window.isVisible, !isHidden, let screen = window.screen else { return }
+        guard let window = plus.window, window.isVisible, !plus.isHiddenOrHasHiddenAncestor, let screen = window.screen else { return }
         typealias Entry = VibePicker.Entry
         var primary: [VibePicker.Section: Entry] = [
             .keys: Entry("自定义按键") { [weak self] in self?.onCustom?() },
@@ -167,8 +173,9 @@ final class VibeBar: NSView {
             Entry(name, detail: item.title) { [weak self] in self?.propose(item) }
         }
         let anchor = window.convertToScreen(plus.convert(plus.bounds, to: nil))
-        let layout = VibePicker.Layout(anchor: anchor, screen: screen.visibleFrame, zoom: window.frame.height / 36)
+        let layout = VibePicker.Layout(anchor: anchor, screen: screen.visibleFrame, zoom: window === self.window ? window.frame.height / 36 : plus.frame.height / 50)
         let panel = VibePicker(groups: [.keys: keys, .macros: macros, .presets: presets], primary: primary, layout: layout)
+        pickerAnchor = plus
         picker = panel
         panel.onDismiss = { [weak self, weak plus] in
             self?.picker = nil

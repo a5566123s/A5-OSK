@@ -168,6 +168,7 @@ struct KeyboardTests {
         testPinyinBar()
         TextToolsTests.run()
         VibeMacroTests.run()
+        SplitCenterTests.run()
         testInputAvoidance()
         testScreenWidthPercent()
         let panel = keyboard.panel
@@ -627,6 +628,15 @@ private func testInputAvoidance() {
 private func testPinyinBar() {
     typealias Provider = PinyinContext.Provider
     precondition(Provider("com.apple.inputmethod.SCIM.ITABC") == .apple)
+    for typing in ["RomajiTyping", "KanaTyping"] {
+        let prefix = "com.apple.inputmethod.Kotoeri." + typing
+        for suffix in ["", ".Katakana", ".HalfWidthKana"] {
+            let id = prefix + ".Japanese" + suffix
+            precondition(Provider(id) == .japanese(id))
+        }
+        precondition(Provider(prefix + ".Roman") == nil && Provider(prefix + ".Japanese.FullWidthRoman") == nil)
+        precondition(Provider(prefix + ".Japanese") != Provider(prefix + ".Japanese.Katakana"))
+    }
     precondition(Provider("com.bytedance.inputmethod.doubaoime.pinyin") == .doubao)
     precondition(Provider("com.apple.inputmethod.SCIM.WBX") == nil && Provider("com.apple.keylayout.ABC") == nil)
     precondition(!PinyinReader.allowed(role: "AXTextField", subrole: "AXSecureTextField"))
@@ -641,6 +651,9 @@ private func testPinyinBar() {
     let items = words.enumerated().map { PinyinCandidate(number: $0.offset + 1, text: $0.element)! }
     let page = PinyinPage(context: context, focus: focus, window: focus, items: items, buttons: [])
     precondition(page.matches(page))
+    var highlighted = page
+    highlighted.selectedIndex = 1
+    precondition(!page.matches(highlighted))
     precondition(!page.matches(PinyinPage(context: context, focus: other, window: focus, items: items, buttons: [])))
     precondition(!page.matches(PinyinPage(context: context, focus: focus, window: other, items: items, buttons: [])))
     precondition(!page.matches(PinyinPage(context: context, focus: focus, window: focus, items: Array(items.dropLast()), buttons: [])))
@@ -702,6 +715,14 @@ private func testPinyinBar() {
             precondition(panel.frame == frame && panel.surface.subviews == original && original.map(\.isHidden) == hidden)
         }
     }
+    let japanese = ["日本", "にほん", "ニホン"].enumerated().map { PinyinCandidate(number: $0.offset + 1, text: $0.element)! }
+    for selected in [0, 1, nil] as [Int?] {
+        keyboard.displayCandidates(japanese, selectedIndex: selected)
+        let buttons = panel.surface.subviews.compactMap { $0 as? Tile }.filter { $0.toolTip?.hasPrefix("选择候选词") == true }
+        precondition(buttons.map(\.title) == japanese.map(\.text))
+        precondition(buttons.indices.filter { buttons[$0].selected } == [selected].compactMap { $0 })
+    }
+    keyboard.displayCandidates([])
     keyboard.syncCandidates = false
     keyboard.displayCandidates(items)
     precondition(!Keyboard(defaults: defaults).syncCandidates)

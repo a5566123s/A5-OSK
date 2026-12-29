@@ -1,15 +1,23 @@
 import AppKit
 import Carbon
 
-// Only the two known candidate trees are read. Never ask an editor for its text.
+// Only read known IME candidate trees. Never ask the editor for its text.
 struct PinyinContext: Equatable {
     enum Provider: Equatable {
         case doubao, apple
+        case japanese(String) // Retain the exact mode to invalidate pending taps on a switch.
 
         init?(_ id: String) {
             switch id {
             case "com.bytedance.inputmethod.doubaoime.pinyin": self = .doubao
             case "com.apple.inputmethod.SCIM.ITABC": self = .apple
+            case "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese",
+                 "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese.Katakana",
+                 "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese.HalfWidthKana",
+                 "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+                 "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese.Katakana",
+                 "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese.HalfWidthKana":
+                self = .japanese(id)
             default: return nil
             }
         }
@@ -24,7 +32,7 @@ struct PinyinContext: Equatable {
               let id = InputMethod.current?.id, let provider = Provider(id),
               let target = NSWorkspace.shared.frontmostApplication?.processIdentifier,
               target > 0, target != getpid() else { return nil }
-        if provider == .apple { return Self(provider: provider, target: target, owner: target) }
+        if provider != .doubao { return Self(provider: provider, target: target, owner: target) }
         let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "com.bytedance.inputmethod.doubaoime")
         guard let owner = apps.first?.processIdentifier else { return nil }
         return Self(provider: provider, target: target, owner: owner)
@@ -38,10 +46,11 @@ struct PinyinPage {
     let items: [PinyinCandidate]
     let buttons: [AXUIElement]
     var appleRange: AppleCandidateRange?
+    var selectedIndex: Int? = 0
 
     func matches(_ other: Self) -> Bool {
         context == other.context && CFEqual(focus, other.focus) && CFEqual(window, other.window)
-            && items == other.items && appleRange == other.appleRange
+            && items == other.items && appleRange == other.appleRange && selectedIndex == other.selectedIndex
     }
 }
 
@@ -108,12 +117,12 @@ enum PinyinReader {
         let owner = AXUIElementCreateApplication(context.owner)
         AXUIElementSetMessagingTimeout(owner, 0.1)
         for window in children(owner, kAXWindowsAttribute).prefix(6) {
-            if context.provider == .apple && attribute(window, kAXSubroleAttribute) as? String != "AXUnknown" { continue }
+            if context.provider != .doubao && attribute(window, kAXSubroleAttribute) as? String != "AXUnknown" { continue }
             let roots = children(window)
             guard let group = roots.first else { continue }
             let role = attribute(group, kAXRoleAttribute) as? String
             switch context.provider {
-            case .apple:
+            case .apple, .japanese:
                 guard role == "AXList", attribute(group, kAXIdentifierAttribute) as? String == "InputMethodCandidateList" else { continue }
             case .doubao:
                 guard roots.count == 1, role == "AXGroup" else { continue }
@@ -123,7 +132,7 @@ enum PinyinReader {
             var buttons = [AXUIElement]()
             var items = [PinyinCandidate]()
             switch context.provider {
-            case .apple:
+            case .apple, .japanese:
                 // Expanded lists may repeat buttons in AXVisibleChildren.
                 // Use it for the native starting position, never as an ordered page.
                 let visible = children(group, kAXVisibleChildrenAttribute)
@@ -156,7 +165,15 @@ enum PinyinReader {
                 items = doubao(group)
             }
             if PinyinCandidate.validPage(items) {
-                return PinyinPage(context: context, focus: focus, window: window, items: items, buttons: buttons, appleRange: appleRange)
+                var page = PinyinPage(context: context, focus: focus, window: window, items: items,
+                                      buttons: buttons, appleRange: appleRange)
+                // Space cycles through Japanese conversions without changing
+                // the button titles. Mirror the highlight even on the same row.
+                if case .japanese = context.provider,
+                   let selected = children(group, kAXSelectedChildrenAttribute).first {
+                    page.selectedIndex = buttons.firstIndex { CFEqual($0, selected) }
+                }
+                return page
             }
         }
         return nil
@@ -171,7 +188,7 @@ enum PinyinReader {
     static func turn(_ direction: PinyinDirection, on page: PinyinPage) -> PinyinPage? {
         guard active(page) else { return nil }
         switch page.context.provider {
-        case .apple:
+        case .apple, .japanese:
             guard let next = page.appleRange?.moved(direction) else { return page }
             var requested = page
             requested.appleRange = next
@@ -194,7 +211,7 @@ enum PinyinReader {
     static func choose(_ item: PinyinCandidate, on page: PinyinPage) {
         guard let index = page.items.firstIndex(of: item), active(page) else { return }
         switch page.context.provider {
-        case .apple:
+        case .apple, .japanese:
             guard page.buttons.indices.contains(index) else { return }
             let button = page.buttons[index]
             guard attribute(button, kAXTitleAttribute) as? String == item.text else { return }

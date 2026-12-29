@@ -37,7 +37,13 @@ struct AppleCandidateRange: Equatable {
     let capacity: Int
     let anchor: String
     var start: Int
-    var range: Range<Int> { start..<min(start + capacity, count) }
+    // Japanese conversion can open partway through the list. Align pages
+    // to that native row so moving back and forward returns to the same words.
+    var range: Range<Int> {
+        let leading = nativeStart % capacity
+        let size = start == 0 && leading > 0 ? leading : capacity
+        return start..<min(start + size, count)
+    }
 
     func moved(_ direction: PinyinDirection) -> Self? {
         var next = self

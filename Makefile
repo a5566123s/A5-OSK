@@ -88,7 +88,7 @@ test: | $(BUILD)
 	$(BUILD)/policy-test
 	$(SWIFTC) Sources/KeyLayout.swift Tests/LayoutTests.swift -o $(BUILD)/layout-test
 	$(BUILD)/layout-test
-	$(SWIFTC) $(CORE) Tests/ShortcutOrderTests.swift Tests/TextToolsTests.swift Tests/VibeMacroTests.swift Tests/KeyboardTests.swift -o $(BUILD)/test
+	$(SWIFTC) $(CORE) Tests/ShortcutOrderTests.swift Tests/TextToolsTests.swift Tests/VibeMacroTests.swift Tests/SplitCenterTests.swift Tests/KeyboardTests.swift -o $(BUILD)/test
 	$(BUILD)/test
 	$(SWIFTC) Sources/EditableTarget.swift Tests/TargetTests.swift -o $(BUILD)/target-test
 	$(BUILD)/target-test

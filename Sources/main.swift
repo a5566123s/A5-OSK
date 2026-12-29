@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard keyboard.sender.permitted else { access(); return }
             voice.toggle(from: button)
         }
+        keyboard.vibeBar = launcher.pill.bar
         launcher.pill.bar.bindMacros(to: keyboard)
         launcher.pill.bar.onCustom = { [weak self] in
             self?.keyboard.chooseVibeKey { [weak self] item in self?.launcher.pill.bar.refresh(showing: item) }

@@ -115,10 +115,29 @@ struct SettingsView: View {
                                   height: previewHeight) { model.selectWidth(percent: percent) }
             }
         }
-        heading("横向分体")
+        HStack {
+            heading("横向分体")
+            Spacer()
+            if keys.splitPercent > 0 {
+                ChoiceStrip(labels: ["平板", "电脑"], selection: keys.tabletSplit ? 0 : 1) { index in
+                    model.change { keys.tabletSplit = index == 0 }
+                }
+                .frame(width: 230)
+            }
+        }
         ChoiceStrip(labels: ["连体", "小间距", "中间距", "大间距"],
                     selection: [0, 14, 22, 30].firstIndex(of: keys.splitPercent)) { index in
             model.change { keys.splitPercent = [0, 14, 22, 30][index] }
+        }
+        if keys.splitPercent > 0 {
+            heading("分体中间区域")
+            ChoiceStrip(labels: SplitMode.allCases.map { $0 == .vibe ? "Vibe" : $0.title },
+                        selection: SplitMode.allCases.firstIndex(of: keys.splitMode)) { index in
+                model.change { keys.splitMode = SplitMode.allCases[index] }
+            }
+            if keys.splitMode == .blank {
+                Text("点「显示工具」恢复上次使用的模式，点旁边的空白处可重新选择。").font(.callout).foregroundStyle(.secondary)
+            }
         }
         Divider().padding(.vertical, 3)
         HStack {
@@ -227,8 +246,8 @@ struct SettingsView: View {
             model.showKeyboard()
             keys.openShelf()
         }
-        SettingRow(icon: "text.bubble", title: "同步拼音候选词",
-                   detail: "豆包和系统简体拼音组词时，点键盘顶部的候选词即可上屏。", value: keys.syncCandidates) {
+        SettingRow(icon: "text.bubble", title: "同步输入法候选词",
+                   detail: "支持豆包拼音、系统简体拼音和日语输入法。日语可按空格转换，再点选顶部候选词。", value: keys.syncCandidates) {
             model.change { keys.syncCandidates.toggle() }
         }
         SettingRow(icon: "keyboard", title: "高亮实体按键", value: keys.highlights.enabled) {

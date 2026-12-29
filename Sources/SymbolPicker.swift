@@ -1,13 +1,39 @@
 import AppKit
 
 // Remains in the nonactivating panel so the insertion point stays in the editor.
-final class SymbolPicker: NSView {
+class HoldPicker: NSView {
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    private var choices = [Tile]()
-    private var bubble = NSRect.zero
+    var choices = [Tile]()
+    var bubble = NSRect.zero
     var onDismiss: (() -> Void)?
 
+    func track(_ point: NSPoint, finished: Bool, overKey: Bool) {
+        let current = choices.first { $0.frame.insetBy(dx: -2, dy: 0).contains(point) }
+        for tile in choices { tile.selected = tile === current }
+        if finished {
+            if let current { current.action?() }
+            else if !overKey { onDismiss?() }
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) { onDismiss?() }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.black.withAlphaComponent(0.13).setFill()
+        bounds.fill()
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowBlurRadius = 9
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.30)
+        shadow.set()
+        NSColor.special.setFill()
+        NSBezierPath(roundedRect: bubble, xRadius: 14, yRadius: 14).fill()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+}
+
+final class SymbolPicker: HoldPicker {
     func present(over key: Tile, options: [String], insert: @escaping (String) -> Void) {
         guard let parent = key.superview, !options.isEmpty else { return }
         frame = parent.bounds
@@ -41,29 +67,5 @@ final class SymbolPicker: NSView {
             choices.append(item)
         }
         parent.addSubview(self)
-    }
-
-    func track(_ point: NSPoint, finished: Bool, overKey: Bool) {
-        let current = choices.first { $0.frame.insetBy(dx: -2, dy: 0).contains(point) }
-        for tile in choices { tile.selected = tile === current }
-        if finished {
-            if let current { current.action?() }
-            else if !overKey { onDismiss?() }
-        }
-    }
-
-    override func mouseDown(with event: NSEvent) { onDismiss?() }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.black.withAlphaComponent(0.13).setFill()
-        bounds.fill()
-        NSGraphicsContext.saveGraphicsState()
-        let shadow = NSShadow()
-        shadow.shadowBlurRadius = 9
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.30)
-        shadow.set()
-        NSColor.special.setFill()
-        NSBezierPath(roundedRect: bubble, xRadius: 14, yRadius: 14).fill()
-        NSGraphicsContext.restoreGraphicsState()
     }
 }

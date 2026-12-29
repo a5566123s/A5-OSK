@@ -63,6 +63,26 @@ struct KeyboardState {
     }
 }
 
+// UU Remote can keep tapping the last pixel after typing hides the pointer.
+// Its synthesized mouse clicks have event number zero. Reassert the current
+// position without a click, drag or cursor warp, only for those split taps.
+struct SplitPointerRefresh {
+    let position: CGPoint
+    let target: pid_t
+
+    init?(split: Bool, event: NSEvent, position: CGPoint, target: pid_t) {
+        guard split, event.type == .leftMouseUp, event.eventNumber == 0 else { return nil }
+        self.position = position
+        self.target = target
+    }
+
+    func event(at current: CGPoint, buttons: Int, frontmost: pid_t?, source: CGEventSource?) -> CGEvent? {
+        guard current == position, buttons == 0, frontmost == target else { return nil }
+        return CGEvent(mouseEventSource: source, mouseType: .mouseMoved,
+                       mouseCursorPosition: current, mouseButton: .left)
+    }
+}
+
 final class EventSender {
     private let source = CGEventSource(stateID: .privateState)
     var permitted: Bool { AXIsProcessTrusted() || CGPreflightPostEventAccess() }
@@ -74,6 +94,13 @@ final class EventSender {
     func send(_ stroke: Stroke) {
         guard permitted else { return }
         for event in stroke.events(from: source) { event.post(tap: .cghidEventTap) }
+    }
+
+    func refreshPointer(_ refresh: SplitPointerRefresh) {
+        guard let current = CGEvent(source: nil)?.location else { return }
+        refresh.event(at: current, buttons: NSEvent.pressedMouseButtons,
+                      frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                      source: source)?.post(tap: .cghidEventTap)
     }
 }
 

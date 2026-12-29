@@ -37,6 +37,10 @@ struct PinyinCandidateTests {
         precondition(last.moved(.previous)?.moved(.previous) == first)
         let changed = AppleCandidateRange(nativeStart: 0, count: 16, capacity: 7, anchor: "好", start: 0)
         precondition(changed.continuing(last) == changed)
+        let jp = AppleCandidateRange(nativeStart: 6, count: 51, capacity: 9, anchor: "日本", start: 6)
+        let earlier = jp.moved(.previous)!
+        precondition(earlier.range == 0..<6 && earlier.moved(.next) == jp)
+        precondition(jp.moved(.next)?.moved(.previous) == jp)
         print("PinyinCandidate tests passed")
     }
 }

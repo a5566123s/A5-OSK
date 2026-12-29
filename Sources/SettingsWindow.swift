@@ -89,7 +89,8 @@ final class SettingsModel: ObservableObject {
     private var lastState = [Int]()
     func refresh(force: Bool = false) {
         let next = [keyboard.panel.isVisible ? 1 : 0, keyboard.dragLocked ? 1 : 0,
-                    keyboard.missingPresets.count, keyboard.textLibrary.historyEnabled ? 1 : 0, lockKeyboard.failed ? 1 : 0,
+                    SplitMode.allCases.firstIndex(of: keyboard.splitMode) ?? 0, keyboard.missingPresets.count,
+                    keyboard.textLibrary.historyEnabled ? 1 : 0, lockKeyboard.failed ? 1 : 0,
                     AXIsProcessTrusted() ? 1 : 0]
         let connected = page == .popup ? HardwareKeyboard.devices() : nil
         guard force || next != lastState || devices != connected else { return }

@@ -6,7 +6,7 @@
 
 **A5 OSK is a floating on-screen keyboard for macOS 14 and later.** Click to type without leaving your current app. The keyboard can appear when you focus a text field without a physical keyboard connected. The interface is in Simplified Chinese.
 
-[下载 1.15.1 通用 DMG](https://github.com/a5566123s/A5-OSK/releases/download/v1.15.1/A5-OSK-1.15.1-universal.dmg) · [Homebrew](#homebrew) · [更新说明 / Release notes](https://github.com/a5566123s/A5-OSK/releases/tag/v1.15.1)
+[下载 1.16.0 通用 DMG](https://github.com/a5566123s/A5-OSK/releases/download/v1.16.0/A5-OSK-1.16.0-universal.dmg) · [Homebrew](#homebrew) · [更新说明 / Release notes](https://github.com/a5566123s/A5-OSK/releases/tag/v1.16.0)
 
 ![A5 OSK with a named Ctrl+C shortcut](docs/images/keyboard.png)
 
@@ -14,7 +14,22 @@
 
 ![Vibe Coding toolbar with custom shortcut labels](docs/images/vibe.png)
 
-## 1.15.1 亮点 / What's new in 1.15.1
+## 1.16.0 亮点 / What's new in 1.16.0
+
+- **平板与电脑分体**　平板布局方便双拇指输入，电脑布局提供 Tab、方向键和 Mac 修饰键。两种布局都可切换[分体中区工具](#split-keyboard)。
+- **UU 远程**　修复通过 UU 远程在分体键盘上连续点不同键却重复输入首个字符的问题。
+- **日语候选**　macOS 自带日语输入法的候选词可在键盘顶部点选和翻页。
+- **地球键**　轻点切换中英文，长按打开已启用的输入法列表，松手后点选或滑到目标后松手。
+
+- **Tablet and desktop split layouts.** Type with both thumbs on the tablet layout, or use Tab, arrow keys and Mac modifiers on the desktop layout. Both offer [switchable center tools](#split-keyboard).
+- **UU Remote.** Fixed an issue in UU Remote where tapping different keys could keep repeating the first character.
+- **Japanese candidates.** Select and page through built-in macOS Japanese input candidates at the top of the keyboard.
+- **Globe key.** Tap to switch between Chinese and English. Hold to show enabled input methods, then tap a choice or slide to it and release.
+
+![日语候选栏示例与 Vibe Coding 工具 / Sample Japanese candidates with Vibe Coding tools](docs/images/split-japanese.png)
+
+<details>
+<summary>1.15.1 亮点 / What's new in 1.15.1</summary>
 
 - 点悬浮球的 `</>`，再点「＋ → 文本宏」，选择已有的宏或新建一个。以后点快捷栏上的宏名即可输入正文，无需展开主键盘。
 - 新的毛玻璃面板支持大按钮点选和翻页。宏和快捷键可混合拖动排序，从快捷栏移除宏后，主键盘中的原宏会保留。
@@ -26,18 +41,21 @@
 
 <img src="docs/images/vibe-picker.png" alt="Vibe Coding 快捷栏的触控面板 / Touch controls for the Vibe Coding toolbar" width="532">
 
-**从 1.15.0 正式版升级**　打开「设置 → 关于与更新」，检查并安装更新。 On the 1.15.0 release build, open **设置 → 关于与更新** (Settings → About & Updates) to check for and install the update.
+</details>
 
-## 1.15.0 新增功能 / Features introduced in 1.15.0
+**从 1.15.0 或 1.15.1 正式版升级**　打开「设置 → 关于与更新」，检查并安装更新。 On a 1.15.0 or 1.15.1 release build, open **设置 → 关于与更新** (Settings → About & Updates) to check for and install the update.
+
+<details>
+<summary>1.15.0 新增功能 / Features introduced in 1.15.0</summary>
 
 **从 1.14.0 或更早版本升级**　先退出 A5 OSK。DMG 用户请下载新版并替换原应用，Homebrew 用户请运行 `brew update && brew upgrade a5566123s/tap/a5-osk`，再执行 `a5-osk`。从 1.15.0 起，正式版可在「设置 → 关于与更新」检查并安装后续更新。
 
 | 功能 | 怎么用 |
 | --- | --- |
-| 拼音候选 | 使用豆包拼音或 macOS 自带简体拼音，在键盘顶部点选候选词，左右滑动或点箭头翻页 |
+| 输入法候选 | 使用豆包拼音或 macOS 自带简体拼音，在键盘顶部点选候选词，左右滑动或点箭头翻页 |
 | 空格键触控板 | 按住空格滑动移动光标，先点 Shift 再滑动可选中文字 |
 | 长按符号 | 长按数字、标点或字母，滑到符号上松手，或松手后点选 |
-| 横向分体 | 在「设置 → 大小」选择分体间距，左右两边的空格键都可滑动 |
+| 横向分体 | 双手握持平板时可用拇指输入。两侧空格键都支持滑动 |
 | 文本宏与剪贴板历史 | 点顶部「剪贴板」保存和插入常用文本。历史记录默认关闭，开启后最多在内存保留 20 条 |
 | 悬浮球开关 | 右键点菜单栏键盘图标，单独隐藏或显示悬浮球 |
 
@@ -45,7 +63,37 @@
 
 **Upgrading from 1.14.0 or earlier**　Quit A5 OSK, then replace the app from the DMG or run `brew update && brew upgrade a5566123s/tap/a5-osk` and start it with `a5-osk`. Starting with 1.15.0, release builds can check for and install future updates from **设置 → 关于与更新**.
 
-Tap or swipe through Doubao and macOS Simplified Pinyin candidates. Slide on either spacebar to move the cursor, tap Shift first to select text, or hold a key for symbols. Choose a split layout in **设置 → 大小**. Open **剪贴板** for saved text macros and optional in-memory clipboard history. Right-click the menu bar icon to toggle the launcher independently.
+Tap or swipe through candidates from Doubao Pinyin or macOS Simplified Pinyin. Slide on either spacebar to move the cursor, tap Shift first to select text, or hold a key for symbols. Choose a split layout in **设置 → 大小** to bring the letters and spacebars closer to your thumbs. Open **剪贴板** for saved text macros and optional in-memory clipboard history. Right-click the menu bar icon to toggle the launcher independently.
+
+</details>
+
+<a id="split-keyboard"></a>
+
+## 平板与电脑分体 / Tablet and desktop split keyboards
+
+在「设置 → 大小 → 横向分体」选择间距，再选「平板」或「电脑」。平板布局将字母错开半个键，左右拇指都能按 G 和 V。字母键面固定显示大写，点 ⇧ 切换下一次输入的大小写。需要 Tab、方向键或组合键时，可切回「电脑」。录制快捷键时会自动显示电脑布局。
+
+![平板分体字母页 / Tablet letter keys](docs/images/tablet-letters.png)
+
+点「123」输入数字和标点，点「符号」查看更多符号，点「ABC」返回字母。空间充足时，数字上方还会显示一排常用符号。
+
+![平板分体数字页 / Tablet numbers and punctuation](docs/images/tablet-numbers.png)
+
+Under **设置 → 大小 → 横向分体**, choose a gap and select **平板** (tablet) or **电脑** (desktop). Both thumbs can reach G and V. Tap **123** for numbers, **符号** for more symbols, or **ABC** to return to letters. The desktop layout includes Tab, arrow keys and Mac modifiers.
+
+在中区顶部或「设置 → 大小 → 分体中间区域」切换五种模式。中区较窄时，点顶部的当前模式展开选单。键盘会记住上次选用的模式。
+
+| 中区模式 | 操作 |
+| --- | --- |
+| 触控板 / Trackpad | 在板面拖动蓝圈，抬手将鼠标指针定位到圈内。定位后轻点板面单击，长按后松手右键单击。沿右侧滚动条上下滑动可在蓝圈处滚屏。 / Drag on the pad to move the blue ring and lift to place the pointer there. Once positioned, tap to left-click or hold and release to right-click. Swipe up or down along the right edge to scroll at the ring. |
+| 光标编辑 / Text editing | 在板面滑动移动文字光标，先点「选择」再滑动可选中文字。下方可复制、粘贴、撤销和重做。 / Swipe to move the text cursor. Tap **选择** before swiping to select text. Use the buttons below to copy, paste, undo or redo. |
+| 数字键盘 / Number pad | 三列数字键，含负号和小数点。 / Three columns of number keys with a minus sign and decimal point. |
+| Vibe Coding | 在中区点按快捷键和文本宏，与悬浮球的 Vibe Coding 快捷栏共用配置。 / Use shortcuts and text macros in the center, with settings shared by the floating Vibe Coding toolbar. |
+| 留白 / Blank | 收起中区工具。点「显示工具」恢复上次使用的工具模式，点旁边的空白处可重新选择。 / Hide the center tools. Tap **显示工具** to restore the last tool mode, or tap the surrounding blank space to pick a mode. |
+
+![分体中区数字键盘 / Split keyboard with number pad](docs/images/split-numpad.png)
+
+Switch modes at the top of the center area or under **设置 → 大小 → 分体中间区域**. In a narrow center area, tap the current mode to open the menu. The keyboard remembers your selection.
 
 ## 触控设置与键盘定位 / Touch controls and positioning
 
@@ -64,10 +112,10 @@ Hold **OSK** on the floating launcher for half a second and release to open Sett
 
 | 页面 | 可以调整的选项 |
 | --- | --- |
-| 大小 | 五档固定大小、屏宽 80%、全宽、横向分体、悬浮球缩放 |
+| 大小 | 五档固定大小、屏宽 80%、全宽、横向分体（平板／电脑）、分体中间区域、悬浮球缩放 |
 | 自动弹出 | 点按输入框时的弹出条件、哪些设备算实体键盘 |
 | 显示与位置 | 不透明度、自动半透明、智能避让、固定位置、归位 |
-| 入口与按键 | 菜单栏、悬浮球、语音与 Vibe Coding 按钮、空格键触控板、长按符号、文本宏、拼音候选、实体按键高亮、恢复已删除的预设 |
+| 入口与按键 | 菜单栏、悬浮球、语音与 Vibe Coding 按钮、空格键触控板、长按符号、文本宏、同步输入法候选词、实体按键高亮、恢复已删除的预设 |
 | 锁屏与权限 | 剪贴板历史、锁屏键盘联动、登录窗口键盘设置、辅助功能权限 |
 | 关于与更新 | 版本和安装来源、检查更新、更新日志、项目与反馈入口 |
 
@@ -137,7 +185,7 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 
 1. 通过上方任一方式启动 A5 OSK。菜单栏会出现键盘图标。授权后默认在后台等待点按输入框。
 2. 点面板顶部的蓝色提示条，在「系统设置 → 隐私与安全性 → 辅助功能」中开启 A5 OSK。如果列表中没有它，点「+」选择安装的 A5 OSK.app。此权限用于识别输入框和向当前应用发送按键，可在同一处撤销。
-3. 回到备忘录或其他应用，点一下要打字的位置。未连接实体键盘时面板会自动弹出。也可随时点菜单栏键盘图标手动打开。左下角显示「中」时，依次点 n、i、h、a、o，再点空格或候选项的数字。英文输入可点左下角的地球键切换。
+3. 回到备忘录或其他应用，点一下要打字的位置。未连接实体键盘时面板会自动弹出。也可随时点菜单栏键盘图标手动打开。地球键显示「中」时，依次点 n、i、h、a、o，再点空格或候选项的数字。轻点地球键可切换中英文。长按地球键可从本机已启用的输入法中选择日语等输入法，可以松手后再点选，也可以滑到目标输入法后松手。
 
 ### 更新后仍显示蓝色授权提示
 
@@ -198,7 +246,7 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 
 - **空格键触控板**　按住空格键向四个方向滑动移动光标。先点 ⇧ 再滑动可以选择文字。轻点仍输入空格或确认候选词。
 - **长按符号**　长按数字、标点或字母约 0.4 秒，滑到符号上松开，也可在原键松手后再点选。点外部取消。手势可在「设置 → 入口与按键」分别关闭。
-- **横向分体**　在「设置 → 大小」选择小、中或大间距。两边各有一个空格键，都支持滑动。选择「连体」恢复。
+- **横向分体**　在「设置 → 大小」选择小、中或大间距。默认使用四行平板布局，也可以切换到五行电脑布局。两侧空格键都支持滑动移动光标。选择「连体」恢复标准布局。
 - **文本宏**　点顶部「剪贴板」，首次打开显示「文本宏」。之后会记住上次选择的「文本宏」或「剪贴板」标签页，重启后也会恢复。在「文本宏」页点「新建」，填写名称和多行纯文本并保存。点名称插入，点铅笔编辑或删除。文本宏只保存在本机偏好设置中，请勿存放密码。
 - **剪贴板历史**　点顶部「剪贴板」，在「剪贴板」标签页中开启历史记录，也可在「设置 → 锁屏与权限」开启。默认关闭。开启后即使键盘隐藏也会定期检查新复制的内容，最多在内存保留 20 条去重的纯文本。单条文本和宏均限 16 KB。跳过标记为保密或临时的内容，未标记的敏感文本仍可能被记录。支持单条删除和清空，关闭功能或退出应用即清空。
 
@@ -213,13 +261,23 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 5. 右键点快捷键，选「删除」即可移除。右键点「+」或在「设置 → 入口与按键」中找到「恢复预设快捷键」，可逐个或一起补回已删除的预设，保留现有顺序。全部删空后仍可添加或恢复。自定义组合删除后可重新录入。
 6. 右键点快捷键，选「重命名…」可编辑显示名称，预设也能改名。例如，Ctrl+C（⌃C）可显示为「中断」，原触发组合保持不变。名称与 Vibe Coding 快捷栏分开保存。右键选「恢复默认名称」，或将名称留空后保存，即可复原。
 
-## 拼音候选栏
+## 输入法与候选栏 / Input methods and candidates
 
-「设置 → 入口与按键 → 同步拼音候选词」默认开启，需要辅助功能权限。使用豆包拼音或 macOS 自带的简体拼音时，点键盘顶部的词即可确认输入。候选栏临时占用快捷键行，未展开快捷键时使用工具栏。点「×」只收起本次候选栏，不结束组词。输入法自己的候选窗仍然可用。
+轻点地球键切换中英文。长按可查看 Mac 已启用的输入法，点选一项或滑到目标后松手。
 
-候选栏每页最多显示九个词。向左滑动或点右箭头翻到下一页，向右滑动或点左箭头返回上一页。可以用鼠标按住候选词横向拖动，也可以用触控板横向滚动。豆包跟随输入法翻页，系统拼音在 A5 OSK 内独立翻页，点显示的词即可上屏。
+Tap the globe key to switch between Chinese and English. Hold it to see enabled input sources, then tap a source or slide to it and release.
+
+![长按地球键选择输入法 / Hold the globe key to choose an input source](docs/images/globe-menu.png)
+
+「设置 → 入口与按键 → 同步输入法候选词」默认开启，需要辅助功能权限。支持豆包拼音、macOS 自带的简体拼音和日语输入法。只有系统通过辅助功能提供可读取的候选列表时，键盘顶部才会显示候选词。用日语罗马字输入法输入 `nihonn`，必要时按空格转换，再点选「日本」。若文字仍带下划线，按回车确认。候选栏临时占用快捷键行，未展开快捷键时使用工具栏。点「×」只收起本次候选栏，不结束组词。输入法自己的候选窗仍然可用。
+
+候选栏每页最多显示九个词。向左滑动或点右箭头翻到下一页，向右滑动或点左箭头返回上一页。可以用鼠标按住候选词横向拖动，也可以用触控板横向滚动。豆包跟随输入法翻页，系统简体拼音和系统日语都在 A5 OSK 内对读取到的候选词独立翻页。
 
 应用或输入法未提供可识别的辅助功能控件时，请继续使用原候选窗。切换输入框或候选内容变化后，已失效的点选会被忽略。安全输入和可识别的密码框不显示候选栏。候选文字仅在本机内存中短暂使用，不保存、不上传。
+
+**同步输入法候选词** (Sync Input Method Candidates) is on by default under **设置 → 入口与按键** and requires Accessibility permission. It supports Doubao Pinyin and the built-in macOS Simplified Pinyin and Japanese input methods. Candidates appear at the top of the keyboard only when macOS exposes a readable candidate list through Accessibility. For Japanese, press Space to start conversion if needed. If the chosen text is still underlined, press Return to confirm it.
+
+Swipe or use the arrows to page through candidates. Doubao follows the input method's paging. For macOS Japanese and Simplified Pinyin, A5 OSK pages through the available list within its own candidate bar. Use the input method's own candidate window when the list is unavailable to A5 OSK.
 
 ## 豆包语音输入
 
@@ -237,7 +295,7 @@ A5 OSK 会先切换到已启用的豆包输入法，之后保持该输入法。�
 | --- | --- |
 | 移动、调整大小 | 拖动顶部横条。点图钉固定位置，点带下箭头的小键盘归位。点齿轮打开「大小」或「显示与位置」 |
 | 隐藏和唤回 | 点右上角收起键。点菜单栏键盘图标再次显示，右键打开菜单 |
-| 切换输入法 | 地球键在中文和 ABC 或美式英语间切换，右上角对话气泡可选其他输入法 |
+| 切换输入法 | 轻点地球键可在中文和 ABC 或美式英语之间切换。长按地球键可从本机已启用的输入法中选择日语等输入法，松手后再点选，或滑到目标输入法后松手。右上角对话气泡也可选其他输入法。 |
 | 编辑文本 | 顶部提供撤销、全选、剪切、拷贝、粘贴。方向键与退格键可长按连发 |
 | 快捷键 | 依次点修饰键和目标键，如 ⌘、C。再点一次修饰键取消。支持多个修饰键 |
 | 大写和符号 | ⇧ 对下一个键有效。⇪ 保持字母大写，再点取消。它只影响本面板 |
@@ -262,7 +320,7 @@ A5 OSK 会先切换到已启用的豆包输入法，之后保持该输入法。�
 
 ## Privacy / 隐私
 
-A5 OSK uses Accessibility to identify editable controls and post the keys you click. With Pinyin candidate sync enabled, it temporarily displays a page of suggestions from Doubao Pinyin or macOS Pinyin – Simplified while the keyboard is shown. These suggestions are never saved or transmitted by A5 OSK. Optional lock screen integration checks the local session state and controls the macOS keyboard through the Input menu. It does not interact with the password field. Optional physical-key highlighting checks the current state of displayed keys while the panel is visible. Settings, shortcut names and user-created text macros are stored locally. Clipboard history is off by default. When enabled, it checks for changes even with the keyboard hidden and retains up to 20 new plain-text entries in memory until disabled or the app quits. Unmarked sensitive content may be included. A5 OSK does not upload clipboard entries or macros, log keystrokes or capture audio. Third-party input methods process input under their own policies.
+A5 OSK uses Accessibility to identify editable controls and post the keys you click. With input method candidate sync enabled, it temporarily displays candidates from Doubao Pinyin or the built-in macOS Simplified Pinyin and Japanese input methods while the keyboard is shown, provided macOS exposes a readable candidate list. These suggestions are never saved or transmitted by A5 OSK. Optional lock screen integration checks the local session state and controls the macOS keyboard through the Input menu. It does not interact with the password field. Optional physical-key highlighting checks the current state of displayed keys while the panel is visible. Settings, shortcut names and user-created text macros are stored locally. Clipboard history is off by default. When enabled, it checks for changes even with the keyboard hidden and retains up to 20 new plain-text entries in memory until disabled or the app quits. Unmarked sensitive content may be included. A5 OSK does not upload clipboard entries or macros, log keystrokes or capture audio. Third-party input methods process input under their own policies.
 
 ## License / 许可
 

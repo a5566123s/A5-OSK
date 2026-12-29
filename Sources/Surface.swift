@@ -21,6 +21,20 @@ final class KeyboardPanel: NSPanel {
     let surface = Surface()
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    override func sendEvent(_ event: NSEvent) {
+        // A remote client may mark taps on different keys as consecutive clicks.
+        // AppKit otherwise routes the entire multi-click sequence to the first view.
+        if (event.type == .leftMouseDown || event.type == .leftMouseUp), event.clickCount > 1,
+           let tap = NSEvent.mouseEvent(with: event.type, location: event.locationInWindow,
+               modifierFlags: event.modifierFlags, timestamp: event.timestamp, windowNumber: windowNumber,
+               context: nil, eventNumber: event.eventNumber, clickCount: 1, pressure: event.pressure) {
+            super.sendEvent(tap)
+        } else {
+            super.sendEvent(event)
+        }
+    }
+
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 920, height: 335),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -40,7 +54,6 @@ final class KeyboardPanel: NSPanel {
 
 final class Surface: NSView {
     var dragHeight: CGFloat = 48
-    var splitCutout: NSRect?
     var dragLocked = false
     var onDragStart: (() -> Void)?
     var onHover: ((Bool) -> Void)?
@@ -64,10 +77,6 @@ final class Surface: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 18, yRadius: 18)
         bounds.fill(using: .clear)
-        if let splitCutout {
-            shape.append(NSBezierPath(roundedRect: splitCutout, xRadius: 15, yRadius: 15))
-            shape.windingRule = .evenOdd
-        }
         NSColor.tray.setFill()
         shape.fill()
         NSColor.ink.withAlphaComponent(0.18).setStroke()
@@ -119,6 +128,9 @@ final class Tile: NSView {
     var icon = "" { didSet { needsDisplay = true } }
     var showsBadge = false { didSet { needsDisplay = true } }
     var isReturnKey = false
+    var stackedIcon = false
+    var restingColor: NSColor?
+    var labelColor: NSColor?
     var hardwareDown = false { didSet { needsDisplay = true } }
     var selected = false { didSet { needsDisplay = true } }
     var size: CGFloat = 16
@@ -126,8 +138,8 @@ final class Tile: NSView {
     var repeatAction: (() -> Void)?
     var onReorder: ((_ center: NSPoint, _ finished: Bool) -> Void)?
     var onCursorMove: (([UInt16], Bool) -> Void)?
-    var onHold: (() -> SymbolPicker?)?
-    private weak var picker: SymbolPicker?
+    var onHold: (() -> HoldPicker?)?
+    private weak var picker: HoldPicker?
     private var trackpad: SpaceTrackpad?
     private var target: pid_t?
     var onSwipe: ((PinyinDirection) -> Void)?
@@ -255,6 +267,13 @@ final class Tile: NSView {
     }
     override func accessibilityPerformPress() -> Bool { action?(); return true }
 
+    override func accessibilityPerformShowMenu() -> Bool {
+        guard icon == "globe", window?.isVisible == true, let onHold else {
+            return super.accessibilityPerformShowMenu()
+        }
+        return onHold() != nil
+    }
+
     private func drawLabel(_ value: String, center: CGFloat, attributes: [NSAttributedString.Key: Any]) {
         let style = NSMutableParagraphStyle()
         style.alignment = .center
@@ -285,7 +304,7 @@ final class Tile: NSView {
         let key = style != .tool && style != .banner
         let down = pressed || hardwareDown
         let lit = selected || style == .primary || down
-        let foreground: NSColor = hardwareDown ? .black : (lit ? .white : (style == .tool ? .muted : .ink))
+        let foreground: NSColor = hardwareDown ? .black : (lit ? .white : (labelColor ?? (style == .tool ? .muted : .ink)))
         var fill: NSColor = .clear
         switch style {
         case .tool: fill = hovered ? .face : .clear
@@ -308,6 +327,7 @@ final class Tile: NSView {
             drawLabel(title, center: bounds.midY, attributes: attrs)
             return
         }
+        if !hovered, let restingColor { fill = restingColor }
         if lit { fill = pressed ? NSColor(0x293E9C, dark: 0x334B9E) : .accent }
         if hardwareDown { fill = NSColor(0xFFC054, dark: 0xFFB341) }
         let radius: CGFloat = key ? min(10, bounds.height * 0.2) : 8
@@ -325,6 +345,38 @@ final class Tile: NSView {
             let string = value as NSString
             let extent = string.size(withAttributes: attrs)
             string.draw(at: NSPoint(x: (x - extent.width / 2).rounded(), y: (y - extent.height / 2).rounded()), withAttributes: attrs)
+        }
+        if icon == "a5.split.cursor" {
+            let unit = min(rect.width / 38, rect.height / 32, size / 19)
+            let line = NSBezierPath()
+            func point(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
+                NSPoint(x: rect.midX + x * unit, y: rect.midY + y * unit)
+            }
+            for sign: CGFloat in [-1, 1] {
+                line.move(to: point(-4, sign * 9))
+                line.line(to: point(4, sign * 9))
+                line.move(to: point(sign * 10, -4))
+                line.line(to: point(sign * 14, 0))
+                line.line(to: point(sign * 10, 4))
+            }
+            line.move(to: point(0, -9))
+            line.line(to: point(0, 9))
+            line.lineCapStyle = .round
+            line.lineJoinStyle = .round
+            line.lineWidth = max(1.3, 2 * unit)
+            foreground.setStroke()
+            line.stroke()
+            return
+        }
+        if stackedIcon, let image = NSImage(systemSymbolName: icon, accessibilityDescription: nil) {
+            let pt = min(size + 2, rect.height * 0.32)
+            let config = NSImage.SymbolConfiguration(pointSize: pt, weight: .medium).applying(.init(paletteColors: [foreground]))
+            let symbol = image.withSymbolConfiguration(config) ?? image
+            let at = NSPoint(x: rect.midX - symbol.size.width / 2, y: rect.height * 0.31 - symbol.size.height / 2)
+            symbol.draw(in: NSRect(origin: at, size: symbol.size), from: .zero, operation: .sourceOver,
+                        fraction: 1, respectFlipped: true, hints: nil)
+            text(title, x: rect.midX, y: rect.height * 0.73, pt: size, color: foreground, weight: .medium)
+            return
         }
         if style == .shortcut {
             func fitted(_ label: String, _ pt: CGFloat) -> CGFloat {

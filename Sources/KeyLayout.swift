@@ -70,6 +70,25 @@ enum KeyLayout {
         ]
     ]
 
+    // Keep the five typing columns under each thumb. The two inner columns
+    // hold modifiers and punctuation. Reuse the original shifted labels and
+    // key codes, consuming the two Shift keys in left-to-right order.
+    static let splitRows: [[KeySpec]] = {
+        let order = [
+            "`12345-" + "=67890⌫",
+            "qwert⇥\\" + "[]yuiop",
+            "asdfg⇪'" + "↩hjkl;",
+            "zxcvb⇧" + "⇧nm,./"
+        ]
+        return zip(rows, order).map { row, labels in
+            var remaining = row
+            return labels.map { label in
+                let index = remaining.firstIndex { $0.label == String(label) }!
+                return remaining.remove(at: index)
+            }
+        }
+    }()
+
     static let functionRow: [KeySpec] = [
         KeySpec(label: "esc", shifted: nil, code: 0x35, width: 1.5),
         KeySpec(label: "F1", shifted: nil, code: 0x7A, width: 1.125),

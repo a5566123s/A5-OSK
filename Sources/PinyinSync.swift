@@ -11,6 +11,7 @@ final class PinyinSync {
     private var revision = 0
     private var page: PinyinPage?
     var onChange: (() -> Void)?
+    var selectedIndex: Int? { page?.selectedIndex }
     var items: [PinyinCandidate] { dismissed ? [] : page?.items ?? [] }
 
     deinit { timer?.invalidate() }

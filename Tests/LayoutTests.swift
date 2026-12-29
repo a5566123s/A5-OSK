@@ -10,6 +10,8 @@ struct LayoutTests {
             [56, 6, 7, 8, 9, 11, 45, 46, 43, 47, 44, 60]
         ]
         precondition(KeyLayout.rows.map { $0.map(\.code) } == codes)
+        precondition(KeyLayout.splitRows.map { $0.map(\.code).sorted() } == codes.map { $0.sorted() })
+        precondition(KeyLayout.splitRows[3].filter { $0.label == "⇧" }.map(\.code) == [56, 60])
         precondition(KeyLayout.rows[0].first?.label == "`")
         precondition(KeyLayout.rows[0].last?.label == "⌫")
         precondition(KeyLayout.rows[1].first?.label == "⇥")
