@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AboutUpdatesView: View {
     @ObservedObject var updates: UpdateChecker
+    let replayOnboarding: () -> Void
     @State private var expanded = false
     @State private var copied = false
     @State private var copyReset: Task<Void, Never>?
@@ -77,6 +78,11 @@ struct AboutUpdatesView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 18).padding(.vertical, 14).background(GlassPlate(selected: updates.showBadge))
+
+            SettingRow(icon: "arrow.counterclockwise", title: "重新体验使用引导",
+                       detail: "练习分体键盘和手势，确认后才会更改配置。", action: replayOnboarding)
+                .foregroundStyle(Color.settingsBlue)
+                .disabled(updates.installing != nil)
 
             HStack(spacing: 10) {
                 link("GitHub 项目", icon: "chevron.left.forwardslash.chevron.right", url: project)

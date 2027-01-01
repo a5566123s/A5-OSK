@@ -1,6 +1,8 @@
 import SwiftUI
+import ServiceManagement
 
 struct SettingsView: View {
+    @State private var showStartupGuide = false
     @ObservedObject var model: SettingsModel
     @ObservedObject private var updates: UpdateChecker
 
@@ -62,7 +64,7 @@ struct SettingsView: View {
                         case .display: display
                         case .entry: entry
                         case .privacy: privacy
-                        case .about: AboutUpdatesView(updates: updates)
+                        case .about: AboutUpdatesView(updates: updates, replayOnboarding: model.replayOnboarding)
                         }
                     }
                     .frame(maxWidth: 900, alignment: .leading)
@@ -268,21 +270,81 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder private var privacy: some View {
-        heading("剪贴板")
-        SettingRow(icon: "clipboard", title: "剪贴板历史",
-                   detail: "仅在内存保留最近 20 条新复制的短文本，可能含敏感内容。关闭或退出即清空。",
-                   value: keys.textLibrary.historyEnabled) {
-            model.change { keys.textLibrary.historyEnabled.toggle() }
+    private var loginDetail: String {
+        switch model.loginStatus {
+        case .enabled: return "登录这台 Mac 后，A5 OSK 会自动运行。"
+        case .notRegistered: return "登录这台 Mac 后自动运行，无需手动打开。"
+        case .requiresApproval: return "等待批准，点此在系统登录项中允许 A5 OSK。"
+        case .notFound: return "系统未找到登录项。点此尝试添加 A5 OSK。"
+        @unknown default: return "无法确认状态，点此检查系统登录项。"
         }
-        if keys.textLibrary.historyEnabled {
-            SettingRow(icon: "trash", title: "清空剪贴板历史",
-                       detail: "保留系统剪贴板当前内容。") {
-                model.change { keys.textLibrary.clearHistory() }
+    }
+
+    private var loginKeyboardDetail: String {
+        switch model.loginKeyboard {
+        case true: return "已开启 · 所有用户都可在登录窗口使用系统键盘。"
+        case false: return "未开启 · 可在登录窗口用鼠标点按系统键盘输入密码。"
+        default: return "状态未知 · 点此在系统设置中确认，适用于所有用户。"
+        }
+    }
+
+    @ViewBuilder private var startupGuide: some View {
+        Button { showStartupGuide.toggle() } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "book").frame(width: 30)
+                Text("无实体键盘使用指引")
+                Spacer()
+                Image(systemName: showStartupGuide ? "chevron.up" : "chevron.down")
+            }
+            .foregroundStyle(Color.settingsBlue).padding(.horizontal, 17)
+            .frame(minHeight: 50).background(GlassPlate())
+        }
+        .accessibilityValue(showStartupGuide ? "已展开" : "已收起")
+        if showStartupGuide {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("1　登录前，点「登录窗口辅助键盘」按提示开启系统键盘。A5 OSK 无法在登录前运行，也不会接收登录密码。")
+                Text("2　登录后，开启「登录时自动启动」。想只保留悬浮球，可关闭「启动时显示屏幕键盘」，在「入口与按键」开启悬浮球，在「自动弹出」选择点按输入框时的行为。")
+                Text("3　日常锁屏请开启下方的「锁屏键盘联动」。首次测试时备好实体键盘或其他解锁方式。")
+                if model.fileVault == .off {
+                    Text("FileVault 当前已关闭。若以后开启，开机解锁时可能无法使用屏幕键盘。").foregroundStyle(.secondary)
+                }
+            }
+            .font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+        }
+    }
+
+    @ViewBuilder private var privacy: some View {
+        heading("启动")
+        SettingRow(icon: "power", title: "登录时自动启动", detail: loginDetail,
+                   value: [.enabled, .notRegistered, .notFound].contains(model.loginStatus)
+                       ? model.loginStatus == .enabled : nil) {
+            model.toggleLogin()
+        }
+        if let error = model.loginError {
+            SettingRow(icon: "exclamationmark.triangle", title: "查看系统登录项", detail: error) {
+                model.openLoginItems()
             }
         }
+        SettingRow(icon: "keyboard", title: "启动时显示屏幕键盘",
+                   detail: "关闭后仍可通过菜单栏、悬浮球或自动弹出唤起键盘。", value: model.showAtLaunch) {
+            model.change { model.showAtLaunch.toggle() }
+        }
         Divider()
-        heading("锁屏键盘")
+        heading("登录与锁屏")
+        SettingRow(icon: "person.2", title: "登录窗口辅助键盘", detail: loginKeyboardDetail) {
+            model.close()
+            model.openLockSettings()
+        }
+        if let vault = model.fileVault, vault != .off {
+            Label(vault == .on
+                  ? "FileVault 已开启。开机解锁早于登录，届时可能没有屏幕键盘，请备好实体键盘。"
+                  : "无法确认 FileVault 状态。开机解锁时可能没有屏幕键盘，请备好实体键盘。",
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.system(size: 15)).foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        startupGuide
         SettingRow(icon: "lock", title: "锁屏键盘联动", detail: "锁屏时显示系统辅助键盘，解锁后只收起由 A5 OSK 打开的键盘。",
                    value: model.lockKeyboard.enabled) {
             if !model.lockKeyboard.enabled && !AXIsProcessTrusted() {
@@ -297,9 +359,18 @@ struct SettingsView: View {
         }
         Text("请保留菜单栏的输入法菜单，首次测试前备好其他解锁方式。")
             .foregroundStyle(.secondary).font(.system(size: 15))
-        SettingRow(icon: "person.2", title: "锁屏键盘设置", detail: "设置所有用户的登录窗口，与日常锁屏分开。") {
-            model.close()
-            model.openLockSettings()
+        Divider()
+        heading("剪贴板")
+        SettingRow(icon: "clipboard", title: "剪贴板历史",
+                   detail: "仅在内存保留最近 20 条新复制的短文本，可能含敏感内容。关闭或退出即清空。",
+                   value: keys.textLibrary.historyEnabled) {
+            model.change { keys.textLibrary.historyEnabled.toggle() }
+        }
+        if keys.textLibrary.historyEnabled {
+            SettingRow(icon: "trash", title: "清空剪贴板历史",
+                       detail: "保留系统剪贴板当前内容。") {
+                model.change { keys.textLibrary.clearHistory() }
+            }
         }
         Divider()
         heading("辅助功能权限")

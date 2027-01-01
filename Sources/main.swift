@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settings = SettingsModel(keyboard: keyboard, launcher: launcher,
                                               autoShow: autoShow, lockKeyboard: lockKeyboard)
     private var settingsWindow: SettingsWindow?
+    private var guide: OnboardingWindow?
+    var firstUse = false
     private var awaitingAccess = false
     private var item: NSStatusItem!
     private var timer: Timer?
@@ -23,13 +25,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         settings.openPrivacy = { [weak self] in self?.access() }
         settings.openLockSettings = { [weak self] in self?.showLockScreenKeyboardSettings() }
+        settings.replayOnboarding = { [weak self] in self?.showGuide(replay: true, fromSettings: true) }
         StatusMenu.setWide(settings.wide, on: item)
         launcher.pill.openSettings = { [weak self] in self?.showSettings() }
         launcher.pill.toggle = { [weak self] in self?.changeVisibility() }
         launcher.pill.openMenu = { [weak self] view in self?.showMenu(from: view) }
         launcher.pill.keyboardVisible = keyboard.panel.isVisible
         keyboard.onVisibilityChange = { [weak self] visible in self?.launcher.pill.keyboardVisible = visible }
-        if settings.floating { launcher.showAtSavedPosition() }
         keyboard.onVoice = { [weak self] button in self?.voice.toggle(from: button) }
         launcher.pill.onVoice = { [weak self] button in
             guard let self else { return }
@@ -49,14 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         keyboard.onAccess = { [weak self] in self?.access() }
         keyboard.onOptions = { [weak self] _ in self?.showSettings() }
         keyboard.onInputMenu = { [weak self] in self?.inputs($0) }
-        autoShow.configure()
         lockKeyboard.refresh()
-        awaitingAccess = !keyboard.sender.permitted
-        if awaitingAccess || autoShow.mode == .off || CommandLine.arguments.contains(Relaunch.showFlag) {
-            keyboard.show()
-            autoShow.avoidCurrentFocus()
+        let arguments = CommandLine.arguments
+        if OnboardingLaunch.automatic(firstUse: firstUse, arguments: arguments) {
+            showGuide(replay: false)
         } else {
-            keyboard.layout(centered: true)
+            autoShow.configure()
+            startKeyboard()
+            if arguments.contains(OnboardingLaunch.replayFlag) { showGuide(replay: true) }
         }
         settings.updates.launchUpdate = { [weak self] url in
             guard let self else { return false }
@@ -74,9 +76,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if CommandLine.arguments.contains("--show-settings") { showSettings() }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let self else { return }
+            self.guide?.model.refresh()
             if self.awaitingAccess && self.keyboard.sender.permitted {
                 self.awaitingAccess = false
-                if self.autoShow.mode != .off { self.keyboard.hide() }
+                if !self.shouldShowAtLaunch { self.keyboard.hide() }
             }
             self.keyboard.refresh()
             self.autoShow.checkConnection()
@@ -87,8 +90,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
-    @objc private func screensChanged() {
+    private var shouldShowAtLaunch: Bool {
+        settings.showAtLaunch || CommandLine.arguments.contains(Relaunch.showFlag)
+    }
+
+    private func startKeyboard() {
         if settings.floating { launcher.showAtSavedPosition() }
+        awaitingAccess = !keyboard.sender.permitted
+        if awaitingAccess || shouldShowAtLaunch {
+            keyboard.show()
+            autoShow.avoidCurrentFocus()
+        } else {
+            keyboard.layout(centered: true)
+        }
+    }
+
+    private func showGuide(replay: Bool, fromSettings: Bool = false) {
+        if let guide { guide.present(); return }
+        let screen = settingsWindow?.screen ?? NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
+        if fromSettings { settingsWindow?.orderOut(nil) }
+        autoShow.suspended = true
+        let model = OnboardingModel(settings: settings, replay: replay)
+        let panel = OnboardingWindow(model: model)
+        guide = panel
+        model.close = { [weak self, weak panel] completed in
+            guard let self, let panel, self.guide === panel else { return }
+            let screen = panel.screen
+            panel.close()
+            self.guide = nil
+            self.autoShow.suspended = false
+            if !replay {
+                UserDefaults.standard.set(completed ? "completed" : "skipped", forKey: OnboardingLaunch.key)
+                self.startKeyboard()
+            } else if fromSettings {
+                self.settingsWindow?.present(on: screen)
+            }
+        }
+        panel.present(on: screen)
+    }
+
+    @objc private func screensChanged() {
+        if settings.floating && guide?.model.replay != false { launcher.showAtSavedPosition() }
         guard let screen = keyboard.panel.screen ?? NSScreen.main else { return }
         keyboard.layout(centered: true, screenFrame: screen.visibleFrame)
         keyboard.place(on: screen)
@@ -96,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let guide { guide.present(); return true }
         keyboard.show()
         autoShow.avoidCurrentFocus()
         return true
@@ -144,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
+        if let guide { guide.present(); return }
         if settingsWindow == nil { settingsWindow = SettingsWindow(model: settings) }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
         settingsWindow?.present(on: screen)
@@ -152,8 +196,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showLockScreenKeyboardSettings() {
         let instructions = "前往「系统设置」→「锁定屏幕」→「辅助功能选项」，勾选「辅助功能键盘」。"
         let alert = NSAlert()
-        alert.messageText = "锁屏键盘设置"
-        alert.informativeText = "日常锁屏请在 A5 OSK 设置里勾选「锁屏键盘联动」，并保留菜单栏的输入法菜单。联动会调用系统的「显示虚拟键盘」和「隐藏虚拟键盘」，不会关闭你手动打开的键盘。\n\n若还要在所有用户的登录窗口使用系统键盘，" + instructions
+        alert.messageText = "登录窗口辅助键盘"
+        alert.informativeText = instructions + "\n\n这会影响所有用户的登录窗口，可能需要管理员密码。FileVault 开机解锁时不保证有屏幕键盘，请备好实体键盘。"
         alert.addButton(withTitle: "打开系统设置")
         alert.addButton(withTitle: "取消")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -195,6 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") { NSWorkspace.shared.open(url) }
     }
     @objc private func changeVisibility() {
+        if let guide { guide.present(); return }
         if keyboard.panel.isVisible { keyboard.hide() }
         else { keyboard.show(); autoShow.avoidCurrentFocus() }
     }
@@ -215,9 +260,11 @@ if CommandLine.arguments.contains("--check-accessibility") {
     exit(0)
 }
 
+let firstUse = OnboardingLaunch.firstUse(.standard, domain: Bundle.main.bundleIdentifier ?? "local.a5osk.keyboard")
 UserDefaults.standard.importVikeySettings()
 let app = NSApplication.shared
 let delegate = AppDelegate()
+delegate.firstUse = firstUse
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
 app.run()

@@ -6,7 +6,7 @@
 
 **A5 OSK is a floating on-screen keyboard for macOS 14 and later.** Click to type without leaving your current app. The keyboard can appear when you focus a text field without a physical keyboard connected. The interface is in Simplified Chinese.
 
-[下载 1.16.0 通用 DMG](https://github.com/a5566123s/A5-OSK/releases/download/v1.16.0/A5-OSK-1.16.0-universal.dmg) · [Homebrew](#homebrew) · [更新说明 / Release notes](https://github.com/a5566123s/A5-OSK/releases/tag/v1.16.0)
+[下载 1.17.0 通用 DMG](https://github.com/a5566123s/A5-OSK/releases/download/v1.17.0/A5-OSK-1.17.0-universal.dmg) · [Homebrew](#homebrew) · [更新说明 / Release notes](https://github.com/a5566123s/A5-OSK/releases/tag/v1.17.0)
 
 ![A5 OSK with a named Ctrl+C shortcut](docs/images/keyboard.png)
 
@@ -14,7 +14,18 @@
 
 ![Vibe Coding toolbar with custom shortcut labels](docs/images/vibe.png)
 
-## 1.16.0 亮点 / What's new in 1.16.0
+## 1.17.0 亮点 / What's new in 1.17.0
+
+- **首次使用引导**　选择鼠标输入、平板远程、终端与编程或偶尔使用，预览推荐配置，试用五种分体中区模式和常用手势。老用户升级时不会自动打开引导，可在「设置 → 关于与更新 → 重新体验使用引导」进入。
+- **登录时自动启动**　在「设置 → 启动与权限」中选择是否登录 Mac 后自动运行 A5 OSK。想让它在后台待命，可以同时关闭「启动时显示屏幕键盘」。点按输入框时是否弹出仍由「自动弹出」控制。
+
+- **First-run guide**　Choose a setup for mouse input, remote tablet use, coding or occasional typing. Try the five split keyboard tools and common gestures before applying changes. Existing users can open the guide from Settings → About & Updates.
+- **Launch at login**　In Settings → Startup & Permissions, choose whether A5 OSK runs when you sign in to your Mac. You can start with the keyboard hidden and choose when it appears in Auto Pop-up.
+
+<img src="docs/images/onboarding.png" width="640" alt="首次使用引导中的平板远程推荐配置 / Recommended settings for remote tablet use">
+
+<details>
+<summary>1.16.0 亮点 / What's new in 1.16.0</summary>
 
 - **平板与电脑分体**　平板布局方便双拇指输入，电脑布局提供 Tab、方向键和 Mac 修饰键。两种布局都可切换[分体中区工具](#split-keyboard)。
 - **UU 远程**　修复通过 UU 远程在分体键盘上连续点不同键却重复输入首个字符的问题。
@@ -27,6 +38,8 @@
 - **Globe key.** Tap to switch between Chinese and English. Hold to show enabled input methods, then tap a choice or slide to it and release.
 
 ![日语候选栏示例与 Vibe Coding 工具 / Sample Japanese candidates with Vibe Coding tools](docs/images/split-japanese.png)
+
+</details>
 
 <details>
 <summary>1.15.1 亮点 / What's new in 1.15.1</summary>
@@ -43,7 +56,7 @@
 
 </details>
 
-**从 1.15.0 或 1.15.1 正式版升级**　打开「设置 → 关于与更新」，检查并安装更新。 On a 1.15.0 or 1.15.1 release build, open **设置 → 关于与更新** (Settings → About & Updates) to check for and install the update.
+**从 1.15.x 或 1.16.x 正式版升级**　打开「设置 → 关于与更新」，检查并安装更新。 On a 1.15.x or 1.16.x release build, open **设置 → 关于与更新** (Settings → About & Updates) to check for and install the update.
 
 <details>
 <summary>1.15.0 新增功能 / Features introduced in 1.15.0</summary>
@@ -116,8 +129,8 @@ Hold **OSK** on the floating launcher for half a second and release to open Sett
 | 自动弹出 | 点按输入框时的弹出条件、哪些设备算实体键盘 |
 | 显示与位置 | 不透明度、自动半透明、智能避让、固定位置、归位 |
 | 入口与按键 | 菜单栏、悬浮球、语音与 Vibe Coding 按钮、空格键触控板、长按符号、文本宏、同步输入法候选词、实体按键高亮、恢复已删除的预设 |
-| 锁屏与权限 | 剪贴板历史、锁屏键盘联动、登录窗口键盘设置、辅助功能权限 |
-| 关于与更新 | 版本和安装来源、检查更新、更新日志、项目与反馈入口 |
+| 启动与权限 | 登录时自动启动、启动时显示屏幕键盘、剪贴板历史、锁屏键盘联动、登录窗口辅助键盘、辅助功能权限 |
+| 关于与更新 | 重新体验使用引导、版本和安装来源、检查更新、更新日志、项目与反馈入口 |
 
 </details>
 
@@ -160,15 +173,22 @@ If you already enabled local signing in 1.11.1, keep using `a5-osk` after upgrad
 
 Open **设置 → 关于与更新** to check the latest GitHub release. The app uses public release links, the Atom feed and release checksums without calling the GitHub REST API. Release builds check daily by default. Local development builds default to manual checks. Choose **立即更新** to upgrade the Homebrew formula or install the verified DMG in a writable location. The old instance exits after the new one launches. Manual updates remain available.
 
-### Lock screen / 锁屏键盘
+### 启动与权限 / Startup and permissions
 
-Right-click the menu bar icon and select 设置 → 锁屏与权限 → 锁屏键盘联动 to show the macOS Accessibility Keyboard when your session locks. A5 OSK only hides the keyboard on unlock if it opened it. Keep A5 OSK running with Accessibility access and the Input menu available. The menu can briefly appear during the switch. Test with a backup unlock method.
+右键点菜单栏的键盘图标，打开「设置 → 启动与权限」。Right-click the menu bar keyboard icon and open **设置 → 启动与权限** (Settings → Startup & Permissions).
 
-**日常锁屏**　右键点菜单栏图标，勾选「设置 → 锁屏与权限 → 锁屏键盘联动」。锁屏时调用 macOS 输入法菜单的「显示虚拟键盘」，解锁时只收起 A5 OSK 打开的系统键盘。请保持 A5 OSK 运行、授予辅助功能权限，并保留系统输入法菜单。切换时菜单可能短暂展开。此功能默认关闭，依赖系统菜单名称与锁屏通知。首次测试请备好其他解锁方式。
+- **登录时自动启动 / Launch at login**　开关反映 macOS 登录项状态。若需要批准，请到「系统设置 → 通用 → 登录项」批准 A5 OSK。 The switch reflects the macOS login item status. If approval is required, approve A5 OSK in System Settings → General → Login Items.
+- **启动时显示屏幕键盘 / Show on-screen keyboard at startup**　此开关独立于「自动弹出」。未设置时沿用旧行为：关闭自动弹出时，启动即显示键盘。明确要求重启后显示键盘，或需要显示辅助功能授权提示时，优先显示键盘。 This switch is independent of automatic pop-up. Until you set it, the keyboard appears at startup if automatic pop-up is off. The keyboard still appears if you explicitly request that it be shown after restart or if A5 OSK needs to prompt for Accessibility permission.
 
-**登录窗口**　登录窗口有独立的系统设置。普通锁屏时仅开启这个选项可能不会显示键盘。
+Right-click the menu bar icon and select 设置 → 启动与权限 → 锁屏键盘联动 to show the macOS Accessibility Keyboard when your session locks. A5 OSK only hides the keyboard on unlock if it opened it. Keep A5 OSK running with Accessibility access and the Input menu available. The menu can briefly appear during the switch. Test with a backup unlock method.
 
-右键点菜单栏图标，选「设置 → 锁屏与权限 → 锁屏键盘设置 → 打开系统设置」，在「锁定屏幕 → 辅助功能选项」中打开「辅助功能键盘」。登录窗口使用 macOS 自带键盘，适用于所有用户。A5 OSK 不接收锁屏密码。此设置不保证适用于 FileVault 开机解锁。
+**日常锁屏**　右键点菜单栏图标，勾选「设置 → 启动与权限 → 锁屏键盘联动」。锁屏时调用 macOS 输入法菜单的「显示虚拟键盘」，解锁时只收起 A5 OSK 打开的系统键盘。请保持 A5 OSK 运行、授予辅助功能权限，并保留系统输入法菜单。切换时菜单可能短暂展开。此功能默认关闭，依赖系统菜单名称与锁屏通知。首次测试请备好其他解锁方式。
+
+#### 无实体键盘使用指引 / Using your Mac without a physical keyboard
+
+在「设置 → 启动与权限 → 登录窗口辅助键盘」点「打开系统设置」，然后在「锁定屏幕 → 辅助功能选项」中开启 macOS 自带的「辅助功能键盘」。此选项影响所有用户。日常锁屏请使用上面的「锁屏键盘联动」。A5 OSK 不接收锁屏密码。FileVault 开机解锁发生在普通登录之前，届时不保证有屏幕键盘可用。请备好实体键盘。
+
+Open **设置 → 启动与权限 → 登录窗口辅助键盘**, then use **打开系统设置** to enable the macOS Accessibility Keyboard under Lock Screen → Accessibility Options. This applies to all users. Use the lock screen integration above for everyday session locks. FileVault preboot unlock is separate from normal login, and an on-screen keyboard may be unavailable. Keep a physical keyboard handy.
 
 ### Build from a checkout / 直接编译
 
@@ -183,9 +203,13 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 
 ## 第一次使用
 
-1. 通过上方任一方式启动 A5 OSK。菜单栏会出现键盘图标。授权后默认在后台等待点按输入框。
-2. 点面板顶部的蓝色提示条，在「系统设置 → 隐私与安全性 → 辅助功能」中开启 A5 OSK。如果列表中没有它，点「+」选择安装的 A5 OSK.app。此权限用于识别输入框和向当前应用发送按键，可在同一处撤销。
-3. 回到备忘录或其他应用，点一下要打字的位置。未连接实体键盘时面板会自动弹出。也可随时点菜单栏键盘图标手动打开。地球键显示「中」时，依次点 n、i、h、a、o，再点空格或候选项的数字。轻点地球键可切换中英文。长按地球键可从本机已启用的输入法中选择日语等输入法，可以松手后再点选，也可以滑到目标输入法后松手。
+**使用引导**　首次启动时可以按使用场景选择推荐配置，练习五种分体键盘模式和常用手势，再确认启动选项。可随时返回或跳过，练习不会向其他应用发送按键，也不会读写系统剪贴板。点「应用并完成」才会保存配置。在系统设置里授予的权限单独生效。已有 A5 OSK 或 Vikey 配置的用户升级时不会自动弹出引导，可在「设置 → 关于与更新 → 重新体验使用引导」打开。
+
+**First-run guide**　Try five split keyboard modes and common gestures on sample data. Go back or skip at any time. Configuration changes apply only on confirmation. Permissions granted in System Settings take effect separately. Existing A5 OSK and Vikey users can open the guide from **设置 → 关于与更新 → 重新体验使用引导**.
+
+1. 通过上方任一方式启动 A5 OSK。菜单栏会出现键盘图标。首次打开时，按引导选择配置，也可以点「跳过引导」保留默认设置。
+2. 在引导中点「打开系统设置」，或稍后点键盘面板顶部的蓝色提示条。在「系统设置 → 隐私与安全性 → 辅助功能」中开启 A5 OSK。如果列表中没有它，点「+」选择安装的 A5 OSK.app。此权限用于识别输入框和向当前应用发送按键，可在同一处撤销。
+3. 回到备忘录或其他应用，点一下要打字的位置。使用默认设置且未连接实体键盘时，面板会自动弹出。也可随时点菜单栏键盘图标手动打开。地球键显示「中」时，依次点 n、i、h、a、o，再点空格或候选项的数字。轻点地球键可切换中英文。长按地球键可从本机已启用的输入法中选择日语等输入法，可以松手后再点选，也可以滑到目标输入法后松手。
 
 ### 更新后仍显示蓝色授权提示
 
@@ -248,7 +272,7 @@ Source builds require Apple Command Line Tools. `make portable` signs ad hoc. `m
 - **长按符号**　长按数字、标点或字母约 0.4 秒，滑到符号上松开，也可在原键松手后再点选。点外部取消。手势可在「设置 → 入口与按键」分别关闭。
 - **横向分体**　在「设置 → 大小」选择小、中或大间距。默认使用四行平板布局，也可以切换到五行电脑布局。两侧空格键都支持滑动移动光标。选择「连体」恢复标准布局。
 - **文本宏**　点顶部「剪贴板」，首次打开显示「文本宏」。之后会记住上次选择的「文本宏」或「剪贴板」标签页，重启后也会恢复。在「文本宏」页点「新建」，填写名称和多行纯文本并保存。点名称插入，点铅笔编辑或删除。文本宏只保存在本机偏好设置中，请勿存放密码。
-- **剪贴板历史**　点顶部「剪贴板」，在「剪贴板」标签页中开启历史记录，也可在「设置 → 锁屏与权限」开启。默认关闭。开启后即使键盘隐藏也会定期检查新复制的内容，最多在内存保留 20 条去重的纯文本。单条文本和宏均限 16 KB。跳过标记为保密或临时的内容，未标记的敏感文本仍可能被记录。支持单条删除和清空，关闭功能或退出应用即清空。
+- **剪贴板历史**　点顶部「剪贴板」，在「剪贴板」标签页中开启历史记录，也可在「设置 → 启动与权限」开启。默认关闭。开启后即使键盘隐藏也会定期检查新复制的内容，最多在内存保留 20 条去重的纯文本。单条文本和宏均限 16 KB。跳过标记为保密或临时的内容，未标记的敏感文本仍可能被记录。支持单条删除和清空，关闭功能或退出应用即清空。
 
 请先点目标输入框再选文本。插入符号、宏或历史条目不会覆盖系统剪贴板。安全输入、可识别的密码框及部分未提供辅助功能的编辑器不支持这些操作。请先完成正在进行的拼音组词。
 

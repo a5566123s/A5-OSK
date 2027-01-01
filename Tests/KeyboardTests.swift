@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 private func clickLauncher(_ tile: Tile, in panel: LauncherPanel) {
     let point = tile.convert(NSPoint(x: tile.bounds.midX, y: tile.bounds.midY), to: nil)
@@ -165,6 +166,7 @@ struct KeyboardTests {
         }
         testLauncherScale()
         testTouchSettings()
+        OnboardingTests.run()
         testPinyinBar()
         TextToolsTests.run()
         VibeMacroTests.run()
@@ -739,9 +741,58 @@ private func testTouchSettings() {
     let release = PublishedRelease(tag: "v1.15.0", notes: "Test", hasDMG: true)
     defaults.set(try! JSONEncoder().encode(release), forKey: "updates.dev.latest")
     let updates = UpdateChecker(defaults: defaults, source: .development, installed: "1.14.0")
+    var login: SMAppService.Status = .notRegistered
+    var opened = 0
+    var failRegistration = false
+    let item = LoginItem(status: { login }, register: {
+        if failRegistration { throw CocoaError(.fileWriteNoPermission) }
+        login = .enabled
+    }, unregister: { login = .notRegistered }, openSettings: { opened += 1 })
     let model = SettingsModel(keyboard: keys, launcher: launcher,
                               autoShow: AutoShow(keyboard: keys, defaults: defaults),
-                              lockKeyboard: LockKeyboardLink(), defaults: defaults, updates: updates)
+                              lockKeyboard: LockKeyboardLink(), defaults: defaults, updates: updates, loginItem: item)
+    precondition(!model.showAtLaunch)
+    precondition(Startup.showKeyboard(defaults: defaults, mode: .off))
+    model.showAtLaunch = true
+    precondition(model.showAtLaunch && Startup.showKeyboard(defaults: defaults, mode: .always))
+    model.showAtLaunch = false
+    precondition(!Startup.showKeyboard(defaults: defaults, mode: .off))
+    model.selectPage(.privacy)
+    precondition(model.loginStatus == .notRegistered)
+    model.toggleLogin()
+    precondition(model.loginStatus == .enabled && !model.showAtLaunch)
+    model.toggleLogin()
+    precondition(model.loginStatus == .notRegistered)
+    login = .notFound
+    model.refresh()
+    model.toggleLogin()
+    precondition(model.loginStatus == .enabled)
+    model.toggleLogin()
+    failRegistration = true
+    model.toggleLogin()
+    precondition(model.loginError != nil && model.loginStatus == .notRegistered)
+    login = .requiresApproval
+    model.refresh()
+    precondition(model.loginError == nil && model.loginStatus == .requiresApproval)
+    model.toggleLogin()
+    precondition(opened == 1 && login == .requiresApproval)
+    login = .enabled
+    model.refresh()
+    precondition(model.loginStatus == .enabled)
+    model.selectPage(.size)
+    precondition(Startup.FileVault(output: "FileVault is On.\n", exitCode: 0) == .on)
+    precondition(Startup.FileVault(output: "FileVault is Off.\n", exitCode: 0) == .off)
+    precondition(Startup.FileVault(output: "FileVault is Off.", exitCode: 1) == .unknown)
+    precondition(Startup.FileVault(output: "unexpected", exitCode: 0) == .unknown)
+    let pref = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: pref) }
+    precondition(Startup.loginKeyboard(at: pref) == nil)
+    for enabled in [true, false] {
+        let plist = ["accessibilitySettings": ["virtualKeyboardOnOff": enabled]]
+        try! PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0).write(to: pref)
+        precondition(Startup.loginKeyboard(at: pref) == enabled)
+    }
+    print("PASS: launch visibility, login item toggle, approval, failure, external changes, login keyboard and FileVault")
     let panel = keys.panel
     panel.alphaValue = 0
     panel.ignoresMouseEvents = true

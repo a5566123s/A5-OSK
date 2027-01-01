@@ -114,6 +114,59 @@ struct SettingRow: View {
     }
 }
 
+struct KeyboardIllustration: View {
+    let percent: Int
+    var split = false
+
+    var body: some View {
+        Canvas { context, size in
+            let w = min(size.width * 0.80, size.height * 1.58)
+            let h = w / 1.58
+            let origin = CGPoint(x: (size.width - w) / 2, y: (size.height - h) / 2)
+            context.translateBy(x: origin.x, y: origin.y)
+            context.scaleBy(x: w / 180, y: w / 180)
+            func fill(_ rect: CGRect, _ radius: CGFloat, _ color: Color) {
+                context.fill(Path(roundedRect: rect, cornerRadius: radius), with: .color(color))
+            }
+            fill(CGRect(x: 0, y: 0, width: 180, height: 111), 6, Color(white: 0.16))
+            let screen = Path(roundedRect: CGRect(x: 3, y: 3, width: 174, height: 106), cornerRadius: 4)
+            context.fill(screen, with: .linearGradient(Gradient(colors: [.cyan, .blue, .indigo]),
+                                                      startPoint: .zero, endPoint: CGPoint(x: 166, y: 104)))
+            context.drawLayer { layer in
+                layer.clip(to: screen)
+                var wave = Path()
+                wave.move(to: CGPoint(x: 0, y: 6))
+                wave.addCurve(to: CGPoint(x: 180, y: 36), control1: CGPoint(x: 83, y: -15),
+                              control2: CGPoint(x: 128, y: 101))
+                wave.addLine(to: CGPoint(x: 180, y: 0))
+                wave.addLine(to: .zero)
+                wave.closeSubpath()
+                layer.fill(wave, with: .color(.white.opacity(0.32)))
+                layer.fill(Path(ellipseIn: CGRect(x: -18, y: 49, width: 220, height: 126)),
+                           with: .color(.indigo.opacity(0.48)))
+            }
+            let width = 172 * CGFloat(percent) / 100
+            let left = (180 - width) / 2
+            let unit = (width - 4) / 11
+            fill(CGRect(x: left, y: 67, width: width, height: 41), 4, Color(white: 0.84))
+            for row in 0..<3 {
+                for col in 0..<11 {
+                    if split && (4...6).contains(col) { continue }
+                    if !split && row == 2 && (4...7).contains(col) { continue }
+                    let x = left + 3 + CGFloat(col) * unit
+                    let keyWidth = (!split && row == 2 && col == 3 ? unit * 5 : unit) - 2
+                    fill(CGRect(x: x, y: 70 + CGFloat(row) * 12, width: keyWidth, height: 10), 2,
+                         row == 2 && col == 10 ? .indigo : .white)
+                }
+            }
+            let base = Path(roundedRect: CGRect(x: -15, y: 109, width: 210, height: 5), cornerRadius: 3)
+            context.fill(base, with: .linearGradient(Gradient(colors: [.white, .gray]),
+                                                     startPoint: CGPoint(x: 0, y: 109),
+                                                     endPoint: CGPoint(x: 0, y: 114)))
+        }
+    }
+}
+
 struct WidthIllustration: View {
     let percent: Int
     let selected: Bool
@@ -124,51 +177,8 @@ struct WidthIllustration: View {
         let title = percent == 80 ? "屏宽 80%" : "全宽（平板远程）"
         Button(action: action) {
             VStack(spacing: 8) {
-                Canvas { context, size in
-                    let w = min(size.width * 0.80, size.height * 1.58)
-                    let h = w / 1.58
-                    let origin = CGPoint(x: (size.width - w) / 2, y: (size.height - h) / 2)
-                    context.translateBy(x: origin.x, y: origin.y)
-                    context.scaleBy(x: w / 180, y: w / 180)
-                    func fill(_ rect: CGRect, _ radius: CGFloat, _ color: Color) {
-                        context.fill(Path(roundedRect: rect, cornerRadius: radius), with: .color(color))
-                    }
-                    fill(CGRect(x: 0, y: 0, width: 180, height: 111), 6, Color(white: 0.16))
-                    let screen = Path(roundedRect: CGRect(x: 3, y: 3, width: 174, height: 106), cornerRadius: 4)
-                    context.fill(screen, with: .linearGradient(Gradient(colors: [.cyan, .blue, .indigo]),
-                                                              startPoint: .zero, endPoint: CGPoint(x: 166, y: 104)))
-                    context.drawLayer { layer in
-                        layer.clip(to: screen)
-                        var wave = Path()
-                        wave.move(to: CGPoint(x: 0, y: 6))
-                        wave.addCurve(to: CGPoint(x: 180, y: 36), control1: CGPoint(x: 83, y: -15),
-                                      control2: CGPoint(x: 128, y: 101))
-                        wave.addLine(to: CGPoint(x: 180, y: 0))
-                        wave.addLine(to: .zero)
-                        wave.closeSubpath()
-                        layer.fill(wave, with: .color(.white.opacity(0.32)))
-                        layer.fill(Path(ellipseIn: CGRect(x: -18, y: 49, width: 220, height: 126)),
-                                   with: .color(.indigo.opacity(0.48)))
-                    }
-                    let width = 172 * CGFloat(percent) / 100
-                    let left = (180 - width) / 2
-                    let unit = (width - 4) / 11
-                    fill(CGRect(x: left, y: 67, width: width, height: 41), 4, Color(white: 0.84))
-                    for row in 0..<3 {
-                        for col in 0..<11 {
-                            if row == 2 && (4...7).contains(col) { continue }
-                            let x = left + 3 + CGFloat(col) * unit
-                            let keyWidth = (row == 2 && col == 3 ? unit * 5 : unit) - 2
-                            fill(CGRect(x: x, y: 70 + CGFloat(row) * 12, width: keyWidth, height: 10), 2,
-                                 row == 2 && col == 10 ? .indigo : .white)
-                        }
-                    }
-                    let base = Path(roundedRect: CGRect(x: -15, y: 109, width: 210, height: 5), cornerRadius: 3)
-                    context.fill(base, with: .linearGradient(Gradient(colors: [.white, .gray]),
-                                                             startPoint: CGPoint(x: 0, y: 109),
-                                                             endPoint: CGPoint(x: 0, y: 114)))
-                }
-                .frame(height: height).accessibilityHidden(true)
+                KeyboardIllustration(percent: percent)
+                    .frame(height: height).accessibilityHidden(true)
                 Text(title).fontWeight(.semibold).foregroundStyle(selected ? Color.settingsBlue : Color.primary)
             }
             .frame(maxWidth: .infinity)

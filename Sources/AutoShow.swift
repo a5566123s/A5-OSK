@@ -10,6 +10,9 @@ final class AutoShow {
     private var pending: DispatchWorkItem?
     private(set) var automatic = false
     private var checkingConnection = false
+    var suspended = false {
+        didSet { if oldValue != suspended { configure() } }
+    }
 
     var mode: AutoMode {
         get { AutoMode(rawValue: defaults.string(forKey: "autoMode") ?? "") ?? .disconnected }
@@ -46,6 +49,7 @@ final class AutoShow {
     func configure() {
         cancel()
         if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
+        guard !suspended else { return }
         if mode != .off || keyboard.smartAvoidance {
             // Only a press that began outside the panel can trigger a focus check.
             monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
@@ -67,7 +71,7 @@ final class AutoShow {
 
     // Re-query when clicked and while an auto-opened panel is visible, including after sleep.
     func checkConnection() {
-        guard automatic, mode == .disconnected, !checkingConnection else { return }
+        guard !suspended, automatic, mode == .disconnected, !checkingConnection else { return }
         checkingConnection = true
         let ticket = revision
         queue.async { [weak self] in
